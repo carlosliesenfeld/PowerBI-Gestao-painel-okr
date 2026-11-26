@@ -146,6 +146,30 @@
   .kpi.ks-aguard { background: linear-gradient(135deg, #e04848, #b92f2f); }
   .kpi.kal { background: linear-gradient(135deg, #f97316, #d4580b); }
 
+  /* ---------- Natureza (Resumo) — cartão branco com faixa na cor da natureza ---------- */
+  .naturezas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+  .nat { min-height: 12.5rem; background: var(--card); border: 1px solid var(--borda); border-top: .3125rem solid var(--nc); border-radius: var(--raio); box-shadow: var(--sombra); padding: .625rem .875rem .75rem; display: flex; flex-direction: column; gap: .375rem; min-width: 0; transition: opacity .2s; }
+  .nat.off { opacity: .45; }
+  .nat.sel { box-shadow: 0 0 0 2px var(--nc), var(--sombra); }
+  .nat.vazia .nat-topo, .nat.vazia .nat-num { opacity: .6; }
+  .nat-topo { display: flex; align-items: center; gap: .5rem; color: var(--nc); }
+  .nat-topo svg { width: 1.625rem; height: 1.625rem; flex: none; }
+  .nat-topo h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--navy-800); flex: 1; min-width: 0; line-height: 1.2; }
+  .nat-corpo { cursor: pointer; border-radius: .375rem; margin: 0 -.375rem; padding: .125rem .375rem; }
+  .nat-corpo:hover { background: #f1f5fb; }
+  .nat-num { font-size: .9375rem; color: var(--texto-2); }
+  .nat-num b { font-size: 1.625rem; color: var(--navy-800); margin-right: .125rem; }
+  .nat-valor { font-size: 1.0625rem; font-weight: 700; color: var(--navy-800); }
+  .nat-valor.sv { font-size: max(11px, .875rem); font-weight: 600; color: var(--texto-2); }
+  .nat-valor small { font-weight: 400; font-size: max(11px, .8125rem); color: var(--texto-2); }
+  .nat-barra { display: flex; height: .4375rem; border-radius: 99px; overflow: hidden; background: #eef2f8; margin-top: .375rem; }
+  .nat-leg { display: flex; flex-wrap: wrap; gap: .125rem .75rem; margin-top: .3125rem; font-size: max(11px, .8125rem); color: var(--texto-2); }
+  .nat-leg i { display: inline-block; width: .5625rem; height: .5625rem; border-radius: 50%; margin-right: .3125rem; flex: none; }
+  .nat-vazia { font-size: max(11px, .8438rem); color: var(--texto-3); line-height: 1.4; }
+  .nat-vazia small { font-size: max(11px, .75rem); }
+  .nat-nota { font-size: max(11px, .75rem); color: var(--texto-3); margin-top: auto; }
+  @media (max-width: 600px) { #naturezas.naturezas { grid-template-columns: 1fr; } }   /* id: vence a regra de 1100px, que vem depois */
+
   /* ---------- Cards ---------- */
   .linha { display: grid; gap: .875rem; }
   .l2 { grid-template-columns: 1.15fr 1fr 1.15fr; }
@@ -496,6 +520,7 @@
   /* ---------- Responsivo ---------- */
   @media (max-width: 1100px) {
     .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .naturezas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .l2 { grid-template-columns: 1fr 1fr; }
     .l2 .card:first-child { grid-column: 1 / -1; }
     .l3, .l-obras1, .l-prz2 { grid-template-columns: 1fr; }
@@ -610,11 +635,13 @@
     <div class="fonte" id="fonte">Nenhuma planilha conectada.</div>
     <button class="imprimir" id="btn-apresentar" title="Tela cheia, sem menu. Começa parado na página atual; o botão ▶ liga a troca automática de página. Esc para sair.">Modo apresentação</button>
     <button class="imprimir" id="btn-imprimir" title="Imprime a página atual, com os filtros aplicados. Na janela de impressão, escolha “Salvar como PDF”.">Imprimir / PDF</button>
-    <div class="versao">Painel · Versão 2.1</div>
+    <div class="versao">Painel · Versão 2.2</div>
   </nav>
 
   <main class="conteudo" id="pagina-resumo">
     <section class="kpis" id="kpis"></section>
+
+    <section class="naturezas" id="naturezas" aria-label="Projetos por natureza"></section>
 
     <section class="linha l2">
       <div class="card"><h2>Projetos por Situação</h2><div id="situacao"></div></div>
@@ -779,11 +806,11 @@
    ===================================================================== */
 // Versão desta página. O montar-site.py troca 'dev' pela data/hora da publicação;
 // o aviso de nova versão compara este valor com o do site publicado.
-const VERSAO_PAINEL = '2026-11-16 21:54';
+const VERSAO_PAINEL = '2026-11-26 17:23';
 
 const CONFIG = {
   aba: 'Investimentos',
-  arquivoPadrao: 'OKR - Gestão 25 - 28 (versao 09_11_2026).xlsx', // usado quando o painel é aberto por um servidor local (http)
+  arquivoPadrao: 'OKR - Gestão 25 - 28 (versao 26_11).xlsx', // usado quando o painel é aberto por um servidor local (http)
   verificarACadaMs: 30000,                       // checagem automática de alteração no arquivo
   // Link "Publicar na Web" do Google Planilhas (formato .xlsx). Se preenchido aqui, o painel
   // abre direto nele, sem pedir nada. Também pode ser colado na tela de conexão.
@@ -801,6 +828,25 @@ const SITUACOES = {
   'sem movimentacao':  { rotulo: 'Sem movimentação',  cor: '#a1887f', ordem: 7 },
   '':                  { rotulo: 'Não informado',     cor: '#cbd5e1', ordem: 8 }
 };
+
+// Natureza do projeto (coluna "Tipo" da planilha, desde 26/11/2026). valor = demanda recursos financeiros
+// (essas entram em Obras, Investimentos e Prazos); as demais aparecem só no Resumo e em Metas.
+const NATUREZAS = [
+  { r: 'Investimentos', valor: true, cor: '#123a85', ic: 'alvo',
+    def: 'Projetos que demandam aplicação de recursos em bens e infraestrutura.',
+    ex: 'Pavimentação, construção de escolas, aquisição de máquinas.' },
+  { r: 'Programas e Serviços', valor: true, cor: '#0e6373', ic: 'maos',
+    def: 'Iniciativas que demandam recursos para sua execução ou manutenção.',
+    ex: 'Programas habitacionais, incentivos econômicos, serviços de saúde.' },
+  { r: 'Ações Estratégicas', valor: false, cor: '#b0611a', ic: 'metasG',
+    def: 'Iniciativas que não demandam desembolso financeiro específico.',
+    ex: 'Articulações institucionais, captação de recursos e parcerias.' },
+  { r: 'Modernização da Gestão', valor: false, cor: '#5b3fa0', ic: 'engrenagemG',
+    def: 'Ações voltadas à melhoria dos processos administrativos.',
+    ex: 'Revisão de legislação, desburocratização e reorganização administrativa.' }
+];
+const naturezaDe = r => NATUREZAS.find(n => n.r === r) || NATUREZAS[0];
+const comValor = p => naturezaDe(p.natureza).valor;
 
 const NOMES_SECRETARIA = {
   SDRA: 'SDRA – Desenv. Rural',
@@ -822,6 +868,8 @@ const ICONES = {
   dinheiro: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="16" cy="8" rx="11" ry="4"/><path d="M5 8v6c0 2.2 4.9 4 11 4s11-1.8 11-4V8M5 14v6c0 2.2 4.9 4 11 4s11-1.8 11-4v-6M5 20v5c0 2.2 4.9 4 11 4s11-1.8 11-4v-5"/></svg>',
   calendario: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="6" width="24" height="22" rx="2"/><path d="M4 12h24M10 3v6M22 3v6M10 17v6M16 17v6M22 17v6"/></svg>',
   metas: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M27 13a12 12 0 1 1-8-8"/><path d="M21 15a6 6 0 1 1-4-4"/><path d="M15 17L27 5M22 5h5v5"/></svg>',
+  metasG: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 40h36M10 40V28l8-6 6 4 8-10 6 4v20"/><path d="M30 8h10v10M40 8L28 20"/></svg>',
+  engrenagemG: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><circle cx="24" cy="24" r="6.5"/><circle cx="24" cy="24" r="14"/><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.9 9.9l4.2 4.2M33.9 33.9l4.2 4.2M9.9 38.1l4.2-4.2M33.9 14.1l4.2-4.2"/></svg>',
   check: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="19"/><path d="M15 24.5l6 6 12-13"/></svg>',
   relogio: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><circle cx="24" cy="26" r="17"/><path d="M24 15v11l7 5M19 4h10M24 4v5"/></svg>',
   caminhao: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M3 12h26v22H3zM29 19h9l7 8v7H29z"/><circle cx="12" cy="36" r="4.5" fill="#fff" fill-opacity=".15"/><circle cx="36" cy="36" r="4.5" fill="#fff" fill-opacity=".15"/></svg>',
@@ -915,7 +963,8 @@ const COLUNAS = {
   dif:      k => k === '#',
   tmLic:    k => k === 'tempomediolicitacao',
   meta:     k => k.startsWith('meta'),
-  tmEnt:    k => k === 'tempomedioentrega'
+  tmEnt:    k => k === 'tempomedioentrega',
+  natureza: k => k === 'tipo' || k.startsWith('natureza') || k.startsWith('classifica')   // coluna E "Tipo" (26/11/2026)
 };
 
 function lerPlanilha(buf) {
@@ -949,7 +998,12 @@ function lerPlanilha(buf) {
     const st = SITUACOES[stKey] || { rotulo: texto(pega(l, 'status')), cor: '#94a3b8', ordem: 8 };
     const ano = numero(pega(l, 'ano'));
     const [titulo, ...resto] = acao.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    // natureza: vazia (ou planilha sem a coluna) conta como Investimentos; texto desconhecido também
+    const natTxt = normaliza(pega(l, 'natureza'));
+    const nat = natTxt && (NATUREZAS.find(n => normaliza(n.r) === natTxt) ||
+      NATUREZAS.find(n => natTxt.startsWith(normaliza(n.r).split(' ')[0])));
     const p = {
+      natureza: nat ? nat.r : 'Investimentos', semNatureza: col.natureza != null && !nat,
       id: projetos.length, descricao: acao,
       situacao: st.rotulo, cor: st.cor, ordem: st.ordem,
       ano: ano ? String(Math.round(ano)) : 'Sem ano',
@@ -996,7 +1050,8 @@ const CAMPO_FILTRO = {
   tipo: { r: 'Tipo',       v: p => p.acaoTitulo },
   com:  { r: 'Comunidade', v: p => p.comunidade || 'Não informada' },
   orig: { r: 'Origem',     v: p => p.origem },
-  obj:  { r: 'Objetivo',   v: p => p.objetivo }
+  obj:  { r: 'Objetivo',   v: p => p.objetivo },
+  nat:  { r: 'Natureza',   v: p => p.natureza }
 };
 const FILTROS_SEL = ['ano', 'sec', 'eixo', 'sit'];
 const filtros = Object.fromEntries(Object.keys(CAMPO_FILTRO).map(k => [k, '']));
@@ -1029,6 +1084,8 @@ function aplicaFiltros(lista) {
   return lista.filter(p => ativos.every(k => CAMPO_FILTRO[k].v(p) === filtros[k]));
 }
 const filtrados = () => aplicaFiltros(TODOS);
+// Obras, Investimentos e Prazos: só naturezas que demandam recursos (Investimentos, Programas e Serviços)
+const filtradosInv = () => filtrados().filter(comValor);
 function porFiltro(k, v) {
   filtros[k] = v;
   if ($('f-' + k)) $('f-' + k).value = v;
@@ -1117,7 +1174,7 @@ window.addEventListener('hashchange', () => {
 // Clique geral: etiquetas de filtro, elementos que filtram (data-f) e elementos que abrem o detalhe (data-pid)
 document.addEventListener('click', e => {
   const gp = e.target.closest('[data-gp]');
-  if (gp) { ganttPeriodo = gp.dataset.gp; return renderGantt(filtrados()); }
+  if (gp) { ganttPeriodo = gp.dataset.gp; return renderGantt(filtradosInv()); }
   const rc = e.target.closest('[data-recolher], [data-kr]');
   if (rc) {   // Metas: recolhe o eixo ou lista as iniciativas, sem redesenhar a página
     const eixo = rc.dataset.recolher != null, conj = eixo ? eixosFechados : krsAbertos, k = eixo ? rc.dataset.recolher : rc.dataset.kr;
@@ -1156,7 +1213,7 @@ document.addEventListener('input', e => {
   if (id && TABELAS[id]) { TABELAS[id].q = e.target.value; desenharTabela(id); }
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'gantt-grupo') { ganttGrupo = e.target.checked; renderGantt(filtrados()); }
+  if (e.target.id === 'gantt-grupo') { ganttGrupo = e.target.checked; renderGantt(filtradosInv()); }
   if (e.target.id === 'mud-base') { baseTs = +e.target.value; renderizar(); }
 });
 $('btn-imprimir').onclick = () => window.print();
@@ -1187,6 +1244,7 @@ function renderizar() {
   const d = filtrados();
   const t = totais(d), b = leituraBase();
   renderKpis(t, b ? totais(aplicaFiltros(b.dados)) : null, b);
+  renderNaturezas(d);
   renderSituacao(d);
   renderExecucao(t);
   renderComposicao(t);
@@ -1195,10 +1253,41 @@ function renderizar() {
   renderTabela(d);
   renderOkrs(d);
   renderMudancas(d);
-  renderObras(d);
-  renderInvestimentos(d);
-  renderPrazos(d);
+  const dInv = d.filter(comValor);   // Obras, Investimentos e Prazos: só o que demanda recursos
+  renderObras(dInv);
+  renderInvestimentos(dInv);
+  renderPrazos(dInv);
   renderMetas(d);
+}
+
+// Resumo: um cartão por natureza (coluna "Tipo"). As que demandam recursos mostram valor;
+// as demais mostram "Sem desembolso específico". Altura fixa: a lista de iniciativas fica na tabela
+// "Projetos em Acompanhamento" (clicar no cartão filtra).
+function renderNaturezas(d) {
+  const ANDAMENTO = ['Em execução', 'Em licitação', 'Em projeto'];
+  $('naturezas').innerHTML = NATUREZAS.map(n => {
+    const its = d.filter(p => p.natureza === n.r);
+    const conc = its.filter(p => p.situacao === 'Concluído').length;
+    const and = its.filter(p => ANDAMENTO.includes(p.situacao)).length;
+    const outros = its.length - conc - and;
+    const fem = !n.valor;   // "iniciativas" × "projetos"
+    const unid = its.length === 1 ? (fem ? 'iniciativa' : 'projeto') : (fem ? 'iniciativas' : 'projetos');
+    const sel = filtros.nat === n.r, off = filtros.nat && !sel;
+    const seg = (v, c, r) => v ? `<span style="width:${v / its.length * 100}%;background:${c}" title="${r}: ${v}"></span>` : '';
+    const resumo = its.length ? `
+        <div class="nat-barra">${seg(conc, corDe('Concluído'), 'Concluídos')}${seg(and, corDe('Em execução'), 'Em andamento')}${seg(outros, '#cbd5e1', 'Outras situações')}</div>
+        <div class="nat-leg"><span><i style="background:${corDe('Concluído')}"></i>${conc} concluíd${fem ? 'a' : 'o'}${conc === 1 ? '' : 's'}</span><span><i style="background:${corDe('Em execução')}"></i>${and} em andamento</span>${outros ? `<span><i style="background:#cbd5e1"></i>${outros} outr${fem ? 'a' : 'o'}${outros === 1 ? '' : 's'}</span>` : ''}</div>`
+      : `<div class="nat-vazia">Nenhum${fem ? 'a iniciativa cadastrada' : ' projeto cadastrado'}${filtros.nat || Object.values(filtros).some(Boolean) ? ' no filtro' : ''}.<br><small>${esc(n.ex)}</small></div>`;
+    const valor = !its.length ? '' : n.valor ? `<div class="nat-valor">${fmtMi(soma(its, p => p.proj))} <small>projetado</small></div>`
+      : '<div class="nat-valor sv">Sem desembolso específico</div>';
+    const nota = !its.length ? '' : n.valor ? 'Detalhes nas páginas Obras, Investimentos e Prazos.'
+      : `Clique para ver as iniciativas em Projetos em Acompanhamento.`;
+    return `<div class="nat${sel ? ' sel' : ''}${off ? ' off' : ''}${its.length ? '' : ' vazia'}" style="--nc:${n.cor}">
+      <div class="nat-topo">${ICONES[n.ic]}<h3>${esc(n.r)}</h3><span class="info" title="${esc(n.def)} Exemplos: ${esc(n.ex)}">i</span></div>
+      <div class="nat-corpo" ${filtra('nat', n.r)} title="Clique para filtrar">
+        <div class="nat-num"><b>${its.length}</b> ${unid}</div>${valor}${resumo}
+      </div>${nota ? `<div class="nat-nota">${nota}</div>` : ''}</div>`;
+  }).join('');
 }
 
 const kpiHtml = (cls, ic, rot, val, sub, attr = '') => `<div class="kpi ${cls}" ${attr}>${ICONES[ic]}<div><div class="rot">${rot}</div><div class="val">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
@@ -1361,7 +1450,7 @@ function tabelaProjetos(id, linhas, cols, vazio) {
 }
 function linhasVisiveis(id) {
   const t = TABELAS[id], q = normaliza(t.q);
-  let ls = q ? t.linhas.filter(p => normaliza([p.titulo, p.detalhe, p.acaoTitulo, p.objetivo, p.sec, p.comunidade, p.origem, p.situacao].join(' ')).includes(q)) : t.linhas.slice();
+  let ls = q ? t.linhas.filter(p => normaliza([p.titulo, p.detalhe, p.acaoTitulo, p.natureza, p.objetivo, p.sec, p.comunidade, p.origem, p.situacao].join(' ')).includes(q)) : t.linhas.slice();
   const c = t.cols[t.col];
   if (c) {   // sem coluna escolhida, vale a ordem padrão da tabela
     const val = p => { const v = c.v(p); return v instanceof Date ? v.getTime() : v === '' ? null : v; };
@@ -1505,7 +1594,7 @@ let ganttPeriodo = 'tudo', ganttGrupo = false;   // 'tudo' | ano ('2026') | '12m
 let ganttLarg = 0;
 new ResizeObserver(() => {
   const w = Math.round($('obras-gantt').clientWidth);
-  if (w && Math.abs(w - ganttLarg) > 8 && $('obras-gantt').firstChild) renderGantt(filtrados());
+  if (w && Math.abs(w - ganttLarg) > 8 && $('obras-gantt').firstChild) renderGantt(filtradosInv());
 }).observe($('obras-gantt'));
 function renderGantt(d, refeito) {
   const hoje = hojeUTC();
@@ -1838,7 +1927,8 @@ const CHECAGENS = [
   { k: 'pct',     r: 'Em execução sem % (coluna C)', t: p => p.situacao === 'Em execução' && p.fisico == null },
   { k: 'pctsit',  r: '% não confere com a situação', t: p => p.fisico != null && (p.situacao === 'Concluído' ? p.fisico < 1 : p.fisico >= 1) },
   { k: 'ano',     r: 'Sem ano de início', t: p => p.ano === 'Sem ano' },
-  { k: 'valor',   r: 'Sem valor projetado', t: p => !p.proj },
+  { k: 'natureza', r: 'Sem natureza (coluna Tipo)', t: p => p.semNatureza },
+  { k: 'valor',   r: 'Sem valor projetado', t: p => !p.proj && comValor(p) },   // Ações Estratégicas e Modernização não têm valor
   { k: 'fonte',   r: 'Fonte de recurso não definida (total ou parcial)', t: p => p.proj > 0 && semFonte(p) > 1 },
   { k: 'origem',  r: 'Recurso externo sem origem', t: p => p.externo > 0 && !p.origem },
   { k: 'entrega', r: 'Concluído sem data de entrega', t: p => p.situacao === 'Concluído' && !p.dtEnt },
@@ -1847,7 +1937,7 @@ const CHECAGENS = [
   { k: 'ordem',   r: 'Datas fora de ordem', t: p => { const ds = [p.dtAut, p.dtEdital, p.dtLic, p.dtEnt].filter(Boolean); return ds.some((x, i) => i && x < ds[i - 1]); } }
 ];
 let pendSel = '';
-$('prz-limpar').onclick = () => { pendSel = ''; renderPrazos(filtrados()); };
+$('prz-limpar').onclick = () => { pendSel = ''; renderPrazos(filtradosInv()); };
 
 function etapaAtual(p) {
   const k = ['dtLic', 'dtEdital', 'dtAut'].find(c => p[c]);
@@ -1913,7 +2003,7 @@ function renderPrazos(d) {
   }).join('')}</ul>`;
   $('prz-checks').querySelectorAll('button[data-k]:not([disabled])').forEach(b => b.onclick = () => {
     pendSel = pendSel === b.dataset.k ? '' : b.dataset.k;
-    renderPrazos(filtrados());
+    renderPrazos(filtradosInv());
     $('prz-tabela').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
   $('prz-checks').querySelectorAll('svg').forEach(s => { s.setAttribute('width', 18); s.setAttribute('height', 18); });
@@ -2323,6 +2413,7 @@ function abrirDetalhe(id, origemFoco) {
         <dt>Secretaria</dt><dd>${ni(NOMES_SECRETARIA[p.sec] || p.sec)}</dd>
         <dt>Eixo estratégico</dt><dd>${ni(p.eixo)}</dd>
         <dt>Objetivo estratégico</dt><dd>${ni(p.objetivo)}</dd>
+        <dt>Natureza</dt><dd>${p.semNatureza ? ni('') : esc(p.natureza)}</dd>
         <dt>Título da ação</dt><dd>${ni(p.acaoTitulo)}</dd>
         <dt>Comunidade</dt><dd>${ni(p.comunidade)}</dd>
         <dt>Ano de início</dt><dd>${ni(p.ano)}</dd>
