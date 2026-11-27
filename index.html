@@ -389,7 +389,15 @@
   .inis li { display: grid; grid-template-columns: .625rem 1fr auto; align-items: center; gap: .5rem; padding: .25rem .5rem; border-radius: .25rem; font-size: max(11px, .8125rem); }
   .inis li:hover { background: #e3ecfb; }
   .inis li i { width: .625rem; height: .625rem; border-radius: 50%; }
-  .inis li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* linha 1: título (1ª linha da descrição) na largura toda; linha 2: detalhe | situação · valor */
+  .inis li { row-gap: 0; }
+  .inis li span { display: contents; }
+  .inis li span b { grid-column: 2 / 4; }
+  .inis li span small { grid-column: 2; }
+  .inis li em { grid-column: 3; }
+  .inis li span b, .inis li span small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inis li span b { font-weight: 400; }
+  .inis li span small { color: var(--texto-3); font-size: max(11px, .75rem); }
   .inis li em { font-style: normal; color: var(--texto-2); white-space: nowrap; }
 
   /* ---------- Animações de entrada (a cada filtro aplicado) ---------- */
@@ -806,7 +814,7 @@
    ===================================================================== */
 // Versão desta página. O montar-site.py troca 'dev' pela data/hora da publicação;
 // o aviso de nova versão compara este valor com o do site publicado.
-const VERSAO_PAINEL = '2026-11-26 17:23';
+const VERSAO_PAINEL = '2026-11-27 16:48';
 
 const CONFIG = {
   aba: 'Investimentos',
@@ -1535,7 +1543,8 @@ function nomeCompleto(projetos) {
 function rotulador(projetos) {
   const n = new Map();
   projetos.forEach(p => n.set(p.titulo, (n.get(p.titulo) || 0) + 1));
-  return p => !(n.get(p.titulo) > 1 && p.detalhe) ? p.titulo : p.titulo.length <= 20 ? `${p.titulo} · ${p.detalhe}` : p.detalhe;
+  // sempre a 1ª linha da descrição (título); o detalhe vem depois só quando o título se repete (pedido de 27/11/2026)
+  return p => n.get(p.titulo) > 1 && p.detalhe ? `${p.titulo} — ${p.detalhe}` : p.titulo;
 }
 
 function renderObras(d) {
@@ -2124,7 +2133,7 @@ function renderMetas(d) {
     kpiHtml('ks-concl', 'moedas', 'Investimento concluído', fmtMi(projConcl), fmtPct(totProj ? projConcl / totProj : NaN) + ' do projetado');
 
   const krHtml = (k, pai) => {
-    const id = pai + '|' + k.nome, ab = krsAbertos.has(id), rot = rotulador(k.ps);
+    const id = pai + '|' + k.nome, ab = krsAbertos.has(id), nome = nomeCompleto(k.ps);
     const f = v => k.total ? v / k.total * 100 : 0;
     const nota = k.semMeta ? ` · ${k.semMeta} sem meta` : '';
     return `<div class="kr">
@@ -2135,7 +2144,7 @@ function renderMetas(d) {
         </div>
         <div class="num"><span><b>${fmtPct(k.total ? k.real / k.total : NaN, 0)}</b> · ${fmtQtd(k.real, k.u)} de ${fmtQtd(k.total, k.u)}</span><span>${[k.exec ? fmtPct(k.exec / k.total, 0) + ' em execução' : '', k.lic ? fmtPct(k.lic / k.total, 0) + ' em licitação' : ''].filter(Boolean).join(' · ')}</span></div>
       </div>
-      <ul class="inis" ${ab ? '' : 'hidden'}>${k.ps.slice().sort((a, b) => a.ordem - b.ordem || b.proj - a.proj).map(p => `<li ${abre(p)}><i style="background:${p.cor}"></i><span>${esc(rot(p))}</span><em>${esc(p.situacao)}${p.avanco != null && p.avanco < 100 ? ' · ' + p.avanco + '%' : ''}${p.proj ? ' · ' + fmtMi(p.proj) : ''}</em></li>`).join('')}</ul></div>`;
+      <ul class="inis" ${ab ? '' : 'hidden'}>${k.ps.slice().sort((a, b) => a.ordem - b.ordem || b.proj - a.proj).map(p => `<li ${abre(p)}><i style="background:${p.cor}"></i>${(r => `<span><b title="${esc(r.t)}">${esc(r.t)}</b>${r.d ? `<small title="${esc(r.d)}">${esc(r.d)}</small>` : ''}</span>`)(nome(p))}<em>${esc(p.situacao)}${p.avanco != null && p.avanco < 100 ? ' · ' + p.avanco + '%' : ''}${p.proj ? ' · ' + fmtMi(p.proj) : ''}</em></li>`).join('')}</ul></div>`;
   };
 
   // Cartões: um por eixo, com os objetivos estratégicos dentro
