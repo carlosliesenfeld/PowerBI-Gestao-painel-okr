@@ -67,9 +67,8 @@
   .titulo { flex: none; }
   .titulo h1, .titulo p { white-space: nowrap; }
   .filtros-bloco { margin-left: auto; flex: 0 1 50rem; display: flex; flex-direction: column; align-items: flex-end; gap: .375rem; min-width: 0; }
-  .filtros { display: flex; gap: 1.125rem; justify-content: flex-end; width: 100%; }
+  .filtros { display: flex; align-items: flex-end; gap: 1.125rem; justify-content: flex-end; width: 100%; }
   .filtro { flex: 0 1 11.25rem; min-width: 5rem; }
-  .filtro label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* etiquetas dos filtros ativos (inclui os aplicados por clique nos gráficos) */
   .ativos { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .375rem; max-width: 52rem; }
   .ativos .tag { display: inline-flex; align-items: center; gap: .375rem; max-width: 22rem; border: 0; border-radius: 1rem; cursor: pointer;
@@ -121,6 +120,8 @@
   .fonte .aviso { color: #ffd166; }
 
   .conteudo { grid-column: 2; grid-row: 2; padding: 1rem .875rem 1.25rem; display: flex; flex-direction: column; gap: .875rem; min-width: 0; }
+  .recorte { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; color: var(--texto-2); font-size: max(12px, .875rem); overflow-wrap: anywhere; }
+  .fora-escopo > :not(.recorte) { display: none; }
 
   /* ---------- KPIs ---------- */
   .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; }
@@ -131,6 +132,13 @@
   .kpi .val { font-size: clamp(1.125rem, 1.45vw, 1.75rem); font-weight: 700; line-height: 1.15; white-space: nowrap; }
   .kpi .sub { font-size: clamp(max(11px, .6875rem), .8vw, .875rem); opacity: .92; }
   .kpis .kpi:first-child .val { font-size: clamp(1.1875rem, 1.5vw, 1.875rem); }
+  .kpi.pav { display: grid; grid-template-columns: 1fr auto; gap: .125rem .25rem; }
+  .pav .rot { grid-column: 1 / -1; display: flex; align-items: center; gap: .375rem; font-weight: 600; }
+  .kpi.pav svg { width: 1.25rem; height: 1.25rem; }
+  .kpi.pav .sub { display: contents; font-size: clamp(11px, .8vw, .875rem); text-wrap: balance; }
+  .pav b, .pav .val { text-align: right; white-space: nowrap; }
+  .pav .cobertura { grid-column: 1 / -1; }
+  #met-kpis .kpi:not(.pav) .val { white-space: normal; }
   /* Cores dos cartões — cada uma com um significado só:
      kn/kn2/kc = neutros (totais, tempos, outros) · kf1–kf3 = fonte do recurso (tons de verde-água)
      ks-* = situação do projeto (mesmas cores da rosca) · kal = alerta */
@@ -355,7 +363,8 @@
   .objs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: .75rem; }
   .objetivo { border: 1px solid var(--borda); border-left: .25rem solid var(--cor-eixo, var(--azul)); border-radius: .5rem; padding: .625rem .875rem .375rem; min-width: 0; }
   .obj-cab { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: 1rem; color: var(--navy-800); }
-  .obj-cab span { font-weight: 800; color: var(--cor-eixo, var(--azul)); text-align: right; white-space: nowrap; font-size: .875rem; }
+  .obj-cab span { font-weight: 800; color: var(--cor-eixo, var(--azul)); text-align: right; text-wrap: balance; font-size: .875rem; }
+  .obj-cab > span { flex-shrink: 0; max-width: 50%; }
   .obj-cab span em { display: block; font-style: normal; font-weight: 600; font-size: max(11px, .75rem); color: var(--azul); }
   .objetivo > small { display: block; color: var(--texto-3); font-size: max(11px, .75rem); margin-bottom: .25rem; }
   .objetivo .kr { grid-template-columns: 1fr; gap: .25rem; }
@@ -586,6 +595,15 @@
     .busca { flex: 1; width: auto; min-width: 8rem; }
   }
 
+  @media (max-width: 390px) {
+    .obj-cab { flex-wrap: wrap; }
+    .obj-cab > span { max-width: 100%; text-align: left; }
+  }
+  @media (max-width: 360px) {
+    #met-kpis { grid-template-columns: 1fr; }
+    .obj-topo { flex-wrap: wrap; }
+  }
+
   /* ---------- Impressão / PDF (página atual, com os filtros aplicados) ---------- */
   @page { size: A4 landscape; margin: 9mm; }
   @media print {
@@ -624,7 +642,7 @@
     </div>
     <div class="filtros-bloco">
       <div class="filtros">
-        <div class="filtro"><label for="f-ano">Ano</label><select id="f-ano"></select></div>
+        <div class="filtro"><label for="f-ano">Ano de início previsto</label><select id="f-ano"></select></div>
         <div class="filtro"><label for="f-sec">Secretaria</label><select id="f-sec"></select></div>
         <div class="filtro"><label for="f-eixo">Eixo Estratégico</label><select id="f-eixo"></select></div>
         <div class="filtro"><label for="f-sit">Situação</label><select id="f-sit"></select></div>
@@ -643,24 +661,25 @@
     <div class="fonte" id="fonte">Nenhuma planilha conectada.</div>
     <button class="imprimir" id="btn-apresentar" title="Tela cheia, sem menu. Começa parado na página atual; o botão ▶ liga a troca automática de página. Esc para sair.">Modo apresentação</button>
     <button class="imprimir" id="btn-imprimir" title="Imprime a página atual, com os filtros aplicados. Na janela de impressão, escolha “Salvar como PDF”.">Imprimir / PDF</button>
-    <div class="versao">Painel · Versão 2.2</div>
+    <div class="versao">Painel · Versão 2.3.1</div>
   </nav>
 
   <main class="conteudo" id="pagina-resumo">
+    <div class="recorte geral" role="status"></div>
     <section class="kpis" id="kpis"></section>
 
     <section class="naturezas" id="naturezas" aria-label="Projetos por natureza"></section>
 
     <section class="linha l2">
       <div class="card"><h2>Projetos por Situação</h2><div id="situacao"></div></div>
-      <div class="card"><h2>Execução Financeira</h2><div id="execucao"></div></div>
+      <div class="card"><h2>Percentual do projetado já licitado</h2><div id="execucao"></div></div>
       <div class="card"><h2>Composição das Fontes de Recursos</h2><div id="composicao"></div></div>
     </section>
 
     <section class="linha l3">
       <div class="card evo-card">
-        <h2>Evolução dos Investimentos <small>(Acumulado)</small></h2>
-        <div class="evo-leg"><span><i style="background:var(--azul)"></i>Projetado (acum.)</span><span><i style="background:var(--verde)"></i>Licitado (acum.)</span><span><i class="quad" style="background:#0f5c22"></i>Licitado (no ano)</span></div>
+        <h2>Evolução dos Investimentos <small>(por ano de início previsto)</small></h2>
+        <div class="evo-leg"><span><i style="background:var(--azul)"></i>Projetado (acum.)</span><span><i style="background:var(--verde)"></i>Licitado (acum.)</span><span><i class="quad" style="background:#0f5c22"></i>Licitado por ano de início</span></div>
         <div id="evolucao"></div>
       </div>
       <div class="card"><h2>Indicadores da Gestão (OKRs)</h2><div class="okrs" id="okrs"></div></div>
@@ -685,6 +704,7 @@
   </main>
 
   <main class="conteudo" id="pagina-obras" hidden>
+    <div class="recorte" role="status"></div>
     <section class="kpis" id="obras-kpis"></section>
 
     <section class="linha l-obras1">
@@ -716,11 +736,12 @@
   </main>
 
   <main class="conteudo" id="pagina-investimentos" hidden>
+    <div class="recorte" role="status"></div>
     <section class="kpis" id="inv-kpis"></section>
 
     <section class="linha l-inv">
       <div class="card"><h2>Captação Externa por Origem</h2><div id="inv-origem"></div></div>
-      <div class="card"><h2>Investimento por Ano e Fonte</h2><div class="fontes-leg" id="inv-leg-ano"></div><div id="inv-ano"></div></div>
+      <div class="card"><h2>Investimento por ano de início previsto e fonte</h2><div class="fontes-leg" id="inv-leg-ano"></div><div id="inv-ano"></div></div>
     </section>
 
     <section class="linha l-inv">
@@ -736,6 +757,7 @@
   </main>
 
   <main class="conteudo" id="pagina-prazos" hidden>
+    <div class="recorte" role="status"></div>
     <section class="kpis" id="prz-kpis"></section>
 
     <section class="card">
@@ -758,6 +780,7 @@
   </main>
 
   <main class="conteudo" id="pagina-metas" hidden>
+    <div class="recorte geral" role="status"></div>
     <section class="kpis" id="met-kpis"></section>
     <section class="objetivos" id="met-objetivos"></section>
     <section class="card">
@@ -792,7 +815,7 @@
 <div class="sobrepor" id="sobrepor">
   <div class="conectar">
     <h2>Conectar planilha</h2>
-    <p>Selecione o arquivo <b>OKR - Gestão 25 - 28.xlsx</b>. O painel apenas <b>lê</b> a planilha — nenhuma alteração é feita no arquivo.</p>
+    <p>Selecione o arquivo <b id="arquivo-padrao"></b>. O painel apenas <b>lê</b> a planilha — nenhuma alteração é feita no arquivo.</p>
     <div class="soltar" id="soltar">Arraste o arquivo .xlsx para cá<br>ou</div>
     <button class="btn" id="btn-escolher">Escolher arquivo</button>
     <button class="btn sec" id="btn-reconectar" hidden></button>
@@ -814,11 +837,11 @@
    ===================================================================== */
 // Versão desta página. O montar-site.py troca 'dev' pela data/hora da publicação;
 // o aviso de nova versão compara este valor com o do site publicado.
-const VERSAO_PAINEL = '2026-11-27 16:48';
+const VERSAO_PAINEL = '2026-12-16 00:18';
 
 const CONFIG = {
   aba: 'Investimentos',
-  arquivoPadrao: 'OKR - Gestão 25 - 28 (versao 26_11).xlsx', // usado quando o painel é aberto por um servidor local (http)
+  arquivoPadrao: 'OKR - Gestão 25 - 28 (3).xlsx', // usado quando o painel é aberto por um servidor local (http)
   verificarACadaMs: 30000,                       // checagem automática de alteração no arquivo
   // Link "Publicar na Web" do Google Planilhas (formato .xlsx). Se preenchido aqui, o painel
   // abre direto nele, sem pedir nada. Também pode ser colado na tela de conexão.
@@ -975,8 +998,7 @@ const COLUNAS = {
   natureza: k => k === 'tipo' || k.startsWith('natureza') || k.startsWith('classifica')   // coluna E "Tipo" (26/11/2026)
 };
 
-function lerPlanilha(buf) {
-  const wb = XLSX.read(buf, { type: 'array' });
+function lerPlanilha(wb) {
   const nomeAba = wb.SheetNames.find(n => chave(n) === chave(CONFIG.aba));
   if (!nomeAba) throw new Error(`Aba "${CONFIG.aba}" não encontrada na planilha.`);
   const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header: 1, raw: true, defval: null });
@@ -1022,10 +1044,10 @@ function lerPlanilha(buf) {
       comunidade: texto(pega(l, 'comunidade')).replace(/\s*\r?\n\s*/g, ' / '),
       origem: texto(pega(l, 'origem')).replace(/\s+/g, ' '),
       titulo, detalhe: resto.join(' · '),
-      proj: numero(pega(l, 'proj')) || 0,
-      proprio: numero(pega(l, 'proprio')) || 0,
-      melhoria: numero(pega(l, 'melhoria')) || 0,
-      externo: numero(pega(l, 'externo')) || 0,
+      proj: numero(pega(l, 'proj')),
+      proprio: numero(pega(l, 'proprio')),
+      melhoria: numero(pega(l, 'melhoria')),
+      externo: numero(pega(l, 'externo')),
       lic: numero(pega(l, 'lic')),
       dif: numero(pega(l, 'dif')),
       dtAut: data(pega(l, 'dtAut')), dtEdital: data(pega(l, 'dtEdital')),
@@ -1047,11 +1069,11 @@ function lerPlanilha(buf) {
 /* =====================================================================
    Estado, filtros e navegação
    ===================================================================== */
-let TODOS = [];
+let TODOS = [], baseExibida = '';
 // Filtros: os 4 primeiros têm caixa de seleção no cabeçalho; os demais são aplicados clicando nos gráficos.
 // Todos aparecem como etiqueta no cabeçalho e vão para o endereço (#pagina?sec=SDUE&sit=…).
 const CAMPO_FILTRO = {
-  ano:  { r: 'Ano',        v: p => p.ano },
+  ano:  { r: 'Ano de início previsto', v: p => p.ano },
   sec:  { r: 'Secretaria', v: p => p.sec },
   eixo: { r: 'Eixo',       v: p => p.eixo },
   sit:  { r: 'Situação',   v: p => p.situacao },
@@ -1242,7 +1264,7 @@ const soma = (arr, f) => arr.reduce((s, p) => s + (f(p) || 0), 0);
 const totais = d => ({
   proj: soma(d, p => p.proj), proprio: soma(d, p => p.proprio), melhoria: soma(d, p => p.melhoria),
   externo: soma(d, p => p.externo), lic: soma(d, p => p.lic),
-  dif: soma(d, p => p.dif != null ? p.dif : (p.lic != null ? p.proj - p.lic : 0))
+  dif: soma(d, economia)
 });
 
 function renderizar() {
@@ -1251,17 +1273,29 @@ function renderizar() {
   gravarHash();
   const d = filtrados();
   const t = totais(d), b = leituraBase();
-  renderKpis(t, b ? totais(aplicaFiltros(b.dados)) : null, b);
+  const historicoIncompativel = b && filtros.nat && b.dados.some(o => !o.natureza);
+  renderKpis(t, b && !historicoIncompativel ? totais(aplicaFiltros(b.dados)) : null, b);
   renderNaturezas(d);
   renderSituacao(d);
   renderExecucao(t);
-  renderComposicao(t);
+  renderComposicao(t, d);
   renderEvolucao(d);
   renderSecretarias(d, t.proj);
   renderTabela(d);
   renderOkrs(d);
-  renderMudancas(d);
+  renderMudancas(d, b, historicoIncompativel);
   const dInv = d.filter(comValor);   // Obras, Investimentos e Prazos: só o que demanda recursos
+  const fora = NATUREZAS.some(n => n.r === filtros.nat && !n.valor);
+  document.querySelectorAll('.recorte').forEach(el => {
+    const geral = el.classList.contains('geral');
+    el.parentElement.classList.toggle('fora-escopo', !geral && fora);
+    const escopo = geral
+      ? `${esc(filtros.nat || 'Todas as naturezas')} · ${d.length} de ${TODOS.length} iniciativas`
+      : fora
+      ? `Esta página não inclui ${esc(filtros.nat)}. <button class="btn mini" data-limpar="nat">Remover filtro de natureza</button>`
+      : `Investimentos e Programas e Serviços · ${dInv.length} de ${d.length} iniciativas no filtro`;
+    el.innerHTML = `<span>${escopo}</span><span class="base">${esc(baseExibida)}</span>`;
+  });
   renderObras(dInv);
   renderInvestimentos(dInv);
   renderPrazos(dInv);
@@ -1314,7 +1348,7 @@ function renderKpis(t, tb, base) {
     k('kf2', 'cone', 'Contrib. de Melhoria', fmtMi(t.melhoria), pct(t.melhoria) + ' do total' + varia('melhoria')) +
     k('kf3', 'maos', 'Recursos Externos', fmtMi(t.externo), pct(t.externo) + ' do total' + varia('externo')) +
     k('kn2', 'doc', 'Valor Licitado', fmtMi(t.lic), pct(t.lic) + ' do projetado' + varia('lic')) +
-    k('kc', 'barras', 'Diferença (Prev. – Lic.)', fmtMi(t.dif), varia('dif'));
+    k('kc', 'barras', 'Economia nas licitações', fmtMi(t.dif), varia('dif'));
 }
 
 function renderSituacao(d) {
@@ -1357,19 +1391,19 @@ function renderSituacao(d) {
 function renderExecucao(t) {
   const p = t.proj ? t.lic / t.proj : 0;
   $('execucao').innerHTML = `<div class="exec">
-    <div class="grande">${fmtPct(p)}</div><div class="leg">do total projetado</div>
+    <div class="grande">${t.proj ? fmtPct(p) : '—'}</div><div class="leg">${t.proj ? 'do total projetado' : 'Sem valor projetado no filtro'}</div>
     <div class="barra"><span style="width:${Math.min(100, p * 100)}%"></span></div>
     <div class="ext"><div><b>${fmtMi(t.lic)}</b>Licitado</div><div><b>${fmtMi(t.proj)}</b>Projetado</div></div></div>`;
 }
 
-function renderComposicao(t) {
+function renderComposicao(t, d) {
   const partes = [
     { r: 'Próprios', v: t.proprio, c: FONTES[0].c },
     { r: 'Melhoria', v: t.melhoria, c: FONTES[1].c },
     { r: 'Externos', v: t.externo, c: FONTES[2].c }
   ];
-  const semFonte = t.proj - t.proprio - t.melhoria - t.externo;
-  if (t.proj && semFonte / t.proj > 0.005) partes.push({ r: 'Sem fonte definida', v: semFonte, c: FONTES[3].c });
+  const saldo = Math.round(soma(d, semFonte) * 100) / 100;
+  if (saldo > 0) partes.push({ r: 'Sem fonte definida', v: saldo, c: FONTES[3].c });
   if (!t.proj) { $('composicao').innerHTML = '<div class="vazio">Sem valores no filtro.</div>'; return; }
   const barra = partes.map(p => { const f = p.v / t.proj; return `<span style="width:${f * 100}%;background:${p.c};color:${corTexto(p.c)}" title="${p.r}: ${fmtMi(p.v)} (${fmtPct(f)})">${f >= 0.075 ? fmtPct(f) : ''}</span>`; }).join('');
   const leg = partes.map(p => `<div><i style="background:${p.c}"></i><span>${p.r}</span><b>${fmtMi(p.v)}</b></div>`).join('');
@@ -1406,7 +1440,7 @@ function renderEvolucao(d) {
   const tracos = (arr, cor) => `<path d="${linha(arr, 0, 3)}" fill="none" stroke="${cor}" stroke-width="2.5"/>` +
     (temSemAno ? `<path d="${linha(arr, 3, 4)}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-dasharray="6 5"/>` : '');
   const pontos = (arr, cor, nome) => arr.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#fff" stroke="${cor}" stroke-width="2"><title>${i < 4 ? `${nome} até ${anos[i]}` : `${nome} total (com os projetos sem ano)`}: ${fmtMi(v)}</title></circle>`).join('');
-  const quadros = (arr, cor) => arr.map((v, i) => `<rect x="${x(i) - 3.5}" y="${y(v) - 3.5}" width="7" height="7" rx="1" fill="${cor}" stroke="#fff" stroke-width="1"><title>${i < 4 ? `Licitado em ${anos[i]}` : 'Licitado em projetos sem ano'}: ${fmtMi(v)}</title></rect>`).join('');
+  const quadros = (arr, cor) => arr.map((v, i) => `<rect x="${x(i) - 3.5}" y="${y(v) - 3.5}" width="7" height="7" rx="1" fill="${cor}" stroke="#fff" stroke-width="1"><title>${i < 4 ? `Licitado em projetos com início previsto em ${anos[i]}` : 'Licitado em projetos sem ano'}: ${fmtMi(v)}</title></rect>`).join('');
   const balao = (v, yy, cor) => { const txt = fmtMi(v), w = txt.length * 6.6 + 14; return `<g><rect x="${x(n) - w / 2}" y="${yy - 11}" width="${w}" height="22" rx="4" fill="${cor}"/><text x="${x(n)}" y="${yy + 4}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">${txt}</text></g>`; };
   const yP = Math.max(14, y(proj[n]) - 4), yL = Math.min(H - B - 14, Math.max(yP + 34, y(lic[n]) - 26));
   $('evolucao').innerHTML = `<svg viewBox="0 0 ${W} ${H}">
@@ -1448,7 +1482,7 @@ const COL = {
   projeto: { r: 'Projeto / Ação', cls: 'proj', v: p => p.titulo, h: p => `<b>${esc(p.titulo)}</b>${p.detalhe ? `<small>${esc(p.detalhe)}</small>` : ''}`, csv: p => p.titulo + (p.detalhe ? ' — ' + p.detalhe : '') },
   sec: { r: 'Secretaria', cls: 'cen', v: p => p.sec, h: p => p.sec === 'Não informada' ? '—' : esc(p.sec) },
   sit: { r: 'Situação', cls: 'cen', v: p => p.ordem, h: pilula, csv: p => p.situacao },
-  valor: (r, f) => ({ r, cls: 'num', desc: true, v: f, h: p => f(p) ? fmtReal(f(p)) : '—' }),
+  valor: (r, f) => ({ r, cls: 'num', desc: true, v: f, h: p => fmtReal(f(p)) }),
   data: (r, k) => ({ r, cls: 'cen', desc: true, v: p => p[k], h: p => fmtData(p[k]) })
 };
 function tabelaProjetos(id, linhas, cols, vazio) {
@@ -1486,11 +1520,13 @@ function exportarCSV(id, nome) {
   const cel = v => v == null ? '' : v instanceof Date ? fmtData(v) : typeof v === 'number' ? String(v).replace('.', ',')
     : /^[=+\-@]/.test(v) ? "'" + v : String(v);   // texto que começa com = + - @ não vira fórmula
   const aspas = c => /[";\r\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
-  const linhas = [t.cols.map(c => c.r), ...linhasVisiveis(id).map(p => t.cols.map(c => cel(c.csv ? c.csv(p) : c.v(p))))];
+  const cols = [...t.cols, CAMPO_FILTRO.ano];
+  const linhas = [cols.map(c => c.r), ...linhasVisiveis(id).map(p => cols.map(c => cel(c.csv ? c.csv(p) : c.v(p))))];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + linhas.map(l => l.map(aspas).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   const h = new Date();
-  a.download = `${nome || id}-${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.csv`;
+  const periodo = filtros.ano ? 'inicio-' + filtros.ano.replace(' ', '-').toLowerCase() : 'todos-os-anos';
+  a.download = `${nome || id}-gestao-2025-2028-${periodo}-${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -1558,13 +1594,15 @@ function renderObras(d) {
 
 function renderObrasKpis(d) {
   const da = s => d.filter(p => p.situacao === s);
+  const concluidos = da('Concluído');
+  const comLicitado = concluidos.filter(p => p.lic != null);
   const entregues = d.filter(p => p.dtEnt);
   const tLic = media(d.filter(p => p.dtAut && p.dtLic).map(p => dias(p.dtAut, p.dtLic)));
   const tEnt = media(d.filter(p => p.dtAut && p.dtEnt).map(p => dias(p.dtAut, p.dtEnt)));
   const ultima = entregues.length ? new Date(Math.max(...entregues.map(p => p.dtEnt))) : null;
   const k = kpiHtml;
   $('obras-kpis').innerHTML =
-    k('ks-concl', 'check', 'Concluídos', da('Concluído').length, fmtMi(soma(da('Concluído'), p => p.lic ?? p.proj)) + ' contratados', filtra('sit', 'Concluído')) +
+    k('ks-concl', 'check', 'Concluídos', concluidos.length, comLicitado.length ? `Licitado informado<br>${fmtMi(soma(comLicitado, p => p.lic))} · ${comLicitado.length} de ${concluidos.length} com valor` : 'Sem valor licitado informado', filtra('sit', 'Concluído')) +
     k('ks-exec', 'capacete', 'Em execução', da('Em execução').length, fmtMi(soma(da('Em execução'), p => p.proj)) + ' projetados', filtra('sit', 'Em execução')) +
     k('ks-lic', 'doc', 'Em licitação', da('Em licitação').length, fmtMi(soma(da('Em licitação'), p => p.proj)) + ' projetados', filtra('sit', 'Em licitação')) +
     k('kn', 'caminhao', 'Entregas com data', entregues.length, ultima ? 'última em ' + fmtData(ultima) : 'nenhuma no filtro') +
@@ -1786,7 +1824,7 @@ function tipoOrigem(o) {
   return 'Outras origens';
 }
 const semFonte = p => Math.max(0, p.proj - p.proprio - p.melhoria - p.externo);
-const economia = p => p.lic == null ? 0 : (p.dif != null ? p.dif : p.proj - p.lic);
+const economia = p => p.proj == null || p.lic == null ? 0 : p.proj - p.lic;
 const legendaFontes = (id, d) => {
   $(id).innerHTML = FONTES.map(f => `<span><i style="background:${f.c}"></i>${f.r} <b>${fmtMi(soma(d, p => f.k === 'semFonte' ? semFonte(p) : p[f.k]))}</b></span>`).join('');
 };
@@ -1796,14 +1834,14 @@ function renderInvestimentos(d) {
   const comOrigem = d.filter(p => p.origem);
   const origens = new Set(comOrigem.map(p => p.origem));
   const aguard = d.filter(p => p.situacao === 'Aguardando emenda');
-  const licitados = d.filter(p => p.lic != null);
+  const licitados = d.filter(p => p.proj != null && p.lic != null);
   const eco = soma(licitados, economia), projLic = soma(licitados, p => p.proj);
   const sf = soma(d, semFonte);
   const pct = v => fmtPct(total ? v / total : NaN);
   $('inv-kpis').innerHTML =
     kpiHtml('kn', 'alvo', 'Investimento Projetado', fmtMi(total), `${d.length} projetos`) +
     kpiHtml('kf3', 'maos', 'Recursos Externos', fmtMi(ext), pct(ext) + ' do total') +
-    kpiHtml('kn2', 'doc', 'Emendas e convênios', comOrigem.length, `${origens.size} origem(ns) distinta(s)`) +
+    kpiHtml('kn2', 'doc', 'Projetos com origem externa', comOrigem.length, `${origens.size} origem(ns) distinta(s)`) +
     kpiHtml('ks-aguard', 'relogio', 'Aguardando emenda', fmtMi(soma(aguard, p => p.externo)), `${aguard.length} projeto(s) · externo previsto`, filtra('sit', 'Aguardando emenda')) +
     kpiHtml('kn2', 'moedas', 'Economia nas licitações', fmtMi(eco), fmtPct(projLic ? eco / projLic : NaN) + ' do projetado licitado') +
     kpiHtml('kc', 'barras', 'Sem fonte definida', fmtMi(sf), pct(sf) + ' do total');
@@ -1906,7 +1944,7 @@ function renderTabelaExternos(d) {
   tabelaProjetos('inv-tabela', lista, [
     COL.projeto, COL.sec,
     { r: 'Origem do recurso', v: p => p.origem, h: p => `<span class="avanco"><i style="width:10px;height:10px;border-radius:50%;background:${TIPOS_ORIGEM[tipoOrigem(p.origem)]};display:inline-block"></i>${p.origem ? esc(p.origem) : '<span style="color:var(--texto-3)">não informada</span>'}</span>` },
-    { ...COL.valor('Externo', p => p.externo), h: p => `<b>${p.externo ? fmtReal(p.externo) : '—'}</b>` },
+    { ...COL.valor('Externo', p => p.externo), h: p => `<b>${fmtReal(p.externo)}</b>` },
     COL.valor('Próprio', p => p.proprio), COL.valor('Melhoria', p => p.melhoria), COL.valor('Projetado', p => p.proj),
     COL.sit
   ], 'Nenhum projeto com recurso externo no filtro.');
@@ -1943,6 +1981,7 @@ const CHECAGENS = [
   { k: 'entrega', r: 'Concluído sem data de entrega', t: p => p.situacao === 'Concluído' && !p.dtEnt },
   { k: 'execlic', r: 'Em execução sem data de licitação', t: p => p.situacao === 'Em execução' && !p.dtLic },
   { k: 'licdata', r: 'Valor licitado sem data de licitação', t: p => p.lic != null && !p.dtLic },
+  { k: 'dif', r: 'Economia (#) diverge do recálculo', t: p => p.proj != null && p.lic != null && p.dif != null && Math.round(Math.abs(p.dif - (p.proj - p.lic)) * 100) >= 1 },
   { k: 'ordem',   r: 'Datas fora de ordem', t: p => { const ds = [p.dtAut, p.dtEdital, p.dtLic, p.dtEnt].filter(Boolean); return ds.some((x, i) => i && x < ds[i - 1]); } }
 ];
 let pendSel = '';
@@ -2029,7 +2068,7 @@ function renderPrazos(d) {
         <td>${p.origem ? esc(p.origem) : '<span style="color:var(--texto-3)">não informada</span>'}</td>
         <td class="num">${p.externo ? fmtReal(p.externo) : '—'}</td>
         <td class="num">${p.proprio + p.melhoria ? fmtReal(p.proprio + p.melhoria) : '—'}</td></tr>`).join('')}</tbody></table></div>
-      <div class="total-linha"><span>${aguard.length} projeto(s) · projetado ${fmtMi(soma(aguard, p => p.proj))}</span><b>${fmtMi(soma(aguard, p => p.externo))} a receber</b></div>`;
+      <div class="total-linha"><span>${aguard.length} projeto(s) · projetado ${fmtMi(soma(aguard, p => p.proj))}</span><b>${fmtMi(soma(aguard, p => p.externo))} previstos</b></div>`;
   }
 
   // Tabela de pendências por projeto
@@ -2114,21 +2153,36 @@ function renderMetas(d) {
   }).sort((a, b) => ni(a.eixo) - ni(b.eixo) || numEixo(a.eixo) - numEixo(b.eixo) || b.proj - a.proj);
 
   const todosObj = eixos.flatMap(e => e.objetivos);
-  const todosKR = todosObj.flatMap(o => o.krs).filter(k => k.total > 0);
-  const m2 = todosKR.filter(k => k.u === 'm²'), un = todosKR.filter(k => k.u === 'unid.');
+  // O título identifica o grupo mesmo quando o filtro só contém iniciativas sem meta.
+  const pav = d.filter(p => /\bpavimentacao\b/.test(normaliza(p.acaoTitulo)));
+  const frota = d.filter(p => /\bfrota\b/.test(normaliza(p.acaoTitulo)));
+  const obrasM2 = pav.filter(p => p.meta > 0), veiculos = frota.filter(p => p.meta > 0);
+  const cobertura = (grupo, comMeta, campo) => grupo.length
+    ? `${comMeta.length} de ${grupo.length} ${grupo.length === 1 ? 'iniciativa' : 'iniciativas'} com ${campo}` : 'Sem iniciativas no filtro';
+  const areaPorSituacao = situacao => soma(obrasM2.filter(p => p.situacao === situacao), p => p.meta);
+  const m2Concl = areaPorSituacao('Concluído'), m2Exec = areaPorSituacao('Em execução');
   const concl = d.filter(p => p.situacao === 'Concluído');
   const totProj = soma(d, p => p.proj), projConcl = soma(concl, p => p.proj);
-  const m2Meta = soma(m2, k => k.total), m2Real = soma(m2, k => k.real);
-  const unMeta = soma(un, k => k.total), unReal = soma(un, k => k.real);
+  const m2Meta = soma(obrasM2, p => p.meta);
+  const unMeta = soma(veiculos, p => p.meta);
+  const unReal = soma(veiculos.filter(p => p.situacao === 'Concluído'), p => p.meta);
   const scoreMedio = media(todosObj.filter(o => isFinite(o.score)).map(o => o.score));
   const nEixos = eixos.filter(e => !ni(e.eixo)).length;
   const nObj = todosObj.filter(o => !ni(o.nome)).length;
 
   $('met-kpis').innerHTML =
     kpiHtml('kn', 'alvo', 'Eixos estratégicos', nEixos, `${nObj} objetivos estratégicos`) +
-    kpiHtml('ks-concl', 'metas', 'Progresso dos objetivos', fmtPct(scoreMedio, 0), `concluído · + ${fmtPct(media(todosObj.filter(o => isFinite(o.score)).map(o => o.andamento)), 0)} em andamento`) +
-    kpiHtml('kn2', 'cone', 'Pavimentação concluída', fmtNum(m2Real, 0) + ' m²', m2Meta ? `de ${fmtNum(m2Meta, 0)} m² (${fmtPct(m2Real / m2Meta, 0)})` : 'sem meta no filtro') +
-    kpiHtml('kn2', 'caminhao', 'Frota entregue', unMeta ? `${fmtNum(unReal, 0)} de ${fmtNum(unMeta, 0)}` : '—', 'veículos e equipamentos') +
+    kpiHtml('ks-concl', 'metas', 'Progresso dos objetivos', fmtPct(scoreMedio, 0), `Avanço estimado · ${fmtPct(media(todosObj.filter(o => isFinite(o.score)).map(o => o.andamento)), 0)} em andamento`) +
+    (m2Meta ? `<div class="kpi kn2 pav">
+      <div class="rot">${ICONES.cone}Pavimentação</div>
+      <div class="sub"><span>${d.length === TODOS.length ? 'Meta 2025–2028' : 'Meta no filtro'}</span><b>${fmtNum(m2Meta, 0)} m²</b>
+        <span>Obras concluídas</span><b>${fmtNum(m2Concl, 0)} m²</b>
+        <span>Em execução</span><b>${fmtNum(m2Exec, 0)} m²</b>
+        <span>Meta concluída</span></div><div class="val">${fmtPct(m2Concl / m2Meta, 2)}</div>
+      <div class="sub"><span class="cobertura">${cobertura(pav, obrasM2, 'metragem')}</span></div>
+    </div>` : kpiHtml('kn2', 'cone', 'Pavimentação', '—', cobertura(pav, obrasM2, 'metragem'))) +
+    kpiHtml('kn2', 'caminhao', 'Frota entregue', unMeta ? `${fmtNum(unReal, 0)} de ${fmtNum(unMeta, 0)}` : '—',
+      (unMeta ? 'veículos e equipamentos<br>' : '') + cobertura(frota, veiculos, 'meta')) +
     kpiHtml('ks-concl', 'check', 'Iniciativas concluídas', `${concl.length} de ${d.length}`, fmtPct(d.length ? concl.length / d.length : NaN, 0) + ' do total') +
     kpiHtml('ks-concl', 'moedas', 'Investimento concluído', fmtMi(projConcl), fmtPct(totProj ? projConcl / totProj : NaN) + ' do projetado');
 
@@ -2139,10 +2193,10 @@ function renderMetas(d) {
     return `<div class="kr">
       <div class="nome" title="${esc(k.nome)}">${ni(k.nome) ? '<span style="color:var(--texto-3)">Título da ação não informado</span>' : esc(k.nome)}<button class="ver-inis" data-kr="${esc(id)}" aria-expanded="${ab}" title="Clique para listar as iniciativas"><span class="chev">▸</span> ${k.ps.length} iniciativa(s) · ${fmtMi(k.proj)}${nota}</button></div>
       <div>
-        <div class="prog" title="Concluído ${fmtQtd(k.real, k.u)} · Em execução ${fmtQtd(k.exec, k.u)} · Em licitação ${fmtQtd(k.lic, k.u)} · Meta ${fmtQtd(k.total, k.u)}">
+        <div class="prog" title="Avanço estimado ${fmtQtd(k.real, k.u)} · Saldo em execução ${fmtQtd(k.exec, k.u)} · Em licitação ${fmtQtd(k.lic, k.u)} · Meta ${fmtQtd(k.total, k.u)}">
           <span style="width:${f(k.real)}%;background:#1f9d3a"></span><span style="width:${f(k.exec)}%;background:#1e63d6"></span><span style="width:${f(k.lic)}%;background:#f0b323"></span>
         </div>
-        <div class="num"><span><b>${fmtPct(k.total ? k.real / k.total : NaN, 0)}</b> · ${fmtQtd(k.real, k.u)} de ${fmtQtd(k.total, k.u)}</span><span>${[k.exec ? fmtPct(k.exec / k.total, 0) + ' em execução' : '', k.lic ? fmtPct(k.lic / k.total, 0) + ' em licitação' : ''].filter(Boolean).join(' · ')}</span></div>
+        <div class="num"><span>Avanço estimado <b>${fmtPct(k.total ? k.real / k.total : NaN, 0)}</b> · ${fmtQtd(k.real, k.u)} de ${fmtQtd(k.total, k.u)}</span><span>${[k.exec ? fmtPct(k.exec / k.total, 0) + ' saldo em execução' : '', k.lic ? fmtPct(k.lic / k.total, 0) + ' em licitação' : ''].filter(Boolean).join(' · ')}</span></div>
       </div>
       <ul class="inis" ${ab ? '' : 'hidden'}>${k.ps.slice().sort((a, b) => a.ordem - b.ordem || b.proj - a.proj).map(p => `<li ${abre(p)}><i style="background:${p.cor}"></i>${(r => `<span><b title="${esc(r.t)}">${esc(r.t)}</b>${r.d ? `<small title="${esc(r.d)}">${esc(r.d)}</small>` : ''}</span>`)(nome(p))}<em>${esc(p.situacao)}${p.avanco != null && p.avanco < 100 ? ' · ' + p.avanco + '%' : ''}${p.proj ? ' · ' + fmtMi(p.proj) : ''}</em></li>`).join('')}</ul></div>`;
   };
@@ -2152,13 +2206,13 @@ function renderMetas(d) {
     const cor = ni(e.eixo) ? '#94a3b8' : corDoEixo(e.eixo, i);
     const conc = e.ps.filter(p => p.situacao === 'Concluído').length, fe = eixosFechados.has(e.eixo);
     const objs = e.objetivos.map(o => `<div class="objetivo">
-        <div class="obj-cab"><b ${filtra('obj', o.nome)} title="Clique para filtrar por este objetivo">${ni(o.nome) ? '<span style="color:var(--texto-3)">Objetivo não informado</span>' : esc(o.nome)}</b><span>${isFinite(o.score) ? Math.round(o.score * 100) + '% concluído' : '—'}${isFinite(o.andamento) ? `<em>${Math.round(o.andamento * 100)}% em andamento</em>` : ''}</span></div>
+        <div class="obj-cab"><b ${filtra('obj', o.nome)} title="Clique para filtrar por este objetivo">${ni(o.nome) ? '<span style="color:var(--texto-3)">Objetivo não informado</span>' : esc(o.nome)}</b><span>${isFinite(o.score) ? 'Avanço estimado ' + Math.round(o.score * 100) + '%' : '—'}${isFinite(o.andamento) ? `<em>${Math.round(o.andamento * 100)}% em andamento</em>` : ''}</span></div>
         <small>${o.ps.length} iniciativa(s) · ${fmtMi(o.proj)}</small>
         ${o.krs.map(k => krHtml(k, e.eixo + '|' + o.nome)).join('')}
       </div>`).join('');
     return `<div class="card obj" style="--cor-eixo:${cor}">
       <div class="obj-topo">${anel(e.score, cor)}<div><h2 ${filtra('eixo', e.eixo)} title="Clique para filtrar por este eixo">${esc(e.eixo)}</h2>
-        <div class="meta-info"><b>${isFinite(e.score) ? Math.round(e.score * 100) + '% concluído' : '—'}</b>${isFinite(e.andamento) ? ` · ${Math.round(e.andamento * 100)}% em andamento` : ''} · ${e.objetivos.filter(o => !ni(o.nome)).length} objetivo(s) estratégico(s) · ${e.ps.length} iniciativas · ${conc} concluída(s) · ${fmtMi(e.proj)} projetados</div></div><button class="recolher" data-recolher="${esc(e.eixo)}" aria-expanded="${!fe}" aria-label="Recolher ou mostrar os objetivos deste eixo" title="Recolher ou mostrar os objetivos"><span class="chev">▸</span></button></div>
+        <div class="meta-info"><b>${isFinite(e.score) ? 'Avanço estimado ' + Math.round(e.score * 100) + '%' : '—'}</b>${isFinite(e.andamento) ? ` · ${Math.round(e.andamento * 100)}% em andamento` : ''} · ${e.objetivos.filter(o => !ni(o.nome)).length} objetivo(s) estratégico(s) · ${e.ps.length} iniciativas · ${conc} concluída(s) · ${fmtMi(e.proj)} projetados</div></div><button class="recolher" data-recolher="${esc(e.eixo)}" aria-expanded="${!fe}" aria-label="Recolher ou mostrar os objetivos deste eixo" title="Recolher ou mostrar os objetivos"><span class="chev">▸</span></button></div>
       <div class="objs-grid" ${fe ? 'hidden' : ''}>${objs}</div></div>`;
   }).join('') : '<div class="card vazio">Nenhuma iniciativa no filtro.</div>';
 
@@ -2179,7 +2233,7 @@ function renderMetas(d) {
   const sem = x => chave(x).replace(/s/g, '');
   const parecidos = lista => [...new Set(lista)].filter(x => !ni(x)).filter((x, _, a) => a.some(y => y !== x && (sem(y) === sem(x) || chave(y).slice(0, 10) === chave(x).slice(0, 10))));
   const pe = parecidos(TODOS.map(p => p.eixo)), po = parecidos(TODOS.map(p => p.objetivo));
-  $('met-nota').innerHTML = 'Concluído = obras concluídas (100%) + execução física das obras em execução (coluna % da planilha); demais situações contam 0%. Em m², unidades ou nº de iniciativas. Em andamento = parte ainda não executada das obras em execução e em licitação. Progresso do objetivo = média dos títulos de ação; do eixo = média dos objetivos. Barras: <span style="color:#1f9d3a">■</span> concluído · <span style="color:#1e63d6">■</span> em execução · <span style="color:#d89a0c">■</span> em licitação.' +
+  $('met-nota').innerHTML = 'O avanço estimado soma as iniciativas concluídas e a parcela em execução indicada na coluna % da planilha. Nas barras, os m² são equivalentes calculados. O cartão de Pavimentação mostra a área integral das obras por situação. Quando o grupo não tem meta informada, a barra usa o número de iniciativas. O progresso de cada objetivo é a média das ações e o de cada eixo é a média dos objetivos. A parcela em andamento reúne o saldo em execução e as metas em licitação.<br><span style="color:#1f9d3a">■</span> Avanço estimado · <span style="color:#1e63d6">■</span> Saldo em execução · <span style="color:#d89a0c">■</span> Em licitação.' +
     (pe.length || po.length ? ` <br>Atenção: nomes parecidos na planilha aparecem separados — ${[...pe, ...po].map(x => '“' + esc(x) + '”').join(', ')}.` : '');
 }
 
@@ -2189,7 +2243,7 @@ function renderMetas(d) {
    é com a leitura imediatamente anterior, e dá para escolher outra mais antiga.
    ===================================================================== */
 const HIST_CHAVE = 'painel-okr-historico';
-const CAMPOS_FOTO = ['titulo', 'situacao', 'cor', 'ano', 'sec', 'eixo', 'objetivo', 'acaoTitulo', 'comunidade', 'origem', 'proj', 'proprio', 'melhoria', 'externo', 'lic', 'dif', 'avanco'];
+const CAMPOS_FOTO = ['titulo', 'situacao', 'cor', 'ano', 'sec', 'eixo', 'objetivo', 'acaoTitulo', 'comunidade', 'origem', 'natureza', 'proj', 'proprio', 'melhoria', 'externo', 'lic', 'avanco'];
 let HIST = [], baseTs = null;
 try { HIST = JSON.parse(localStorage.getItem(HIST_CHAVE)) || []; } catch { HIST = []; }
 const fmtQuando = ts => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
@@ -2212,8 +2266,8 @@ function leituraBase() {
   return cands.find(h => h.ts === baseTs) || cands[cands.length - 1] || null;
 }
 
-function renderMudancas(d) {
-  const b = leituraBase(), cands = HIST.slice(0, -1);
+function renderMudancas(d, b, historicoIncompativel) {
+  const cands = HIST.slice(0, -1);
   $('mud-base-rot').hidden = cands.length < 2;
   $('mud-base').innerHTML = cands.slice().reverse().map(h => `<option value="${h.ts}" ${h === b ? 'selected' : ''}>${fmtQuando(h.ts)}</option>`).join('');
   if (!b) {
@@ -2222,6 +2276,10 @@ function renderMudancas(d) {
     return;
   }
   $('mud-desde').textContent = `(desde a leitura de ${fmtQuando(b.ts)})`;
+  if (historicoIncompativel) {
+    $('mudancas').innerHTML = '<div class="vazio">A leitura anterior não registrou a natureza. Remova esse filtro para comparar os valores.</div>';
+    return;
+  }
   const antes = new Map(b.dados.map(o => [o.k, o]));
   const itens = [], cont = { sit: 0, novo: 0, valor: 0, outro: 0, rem: 0 };
   for (const p of d) {
@@ -2232,10 +2290,12 @@ function renderMudancas(d) {
     if (o.situacao !== p.situacao) { m.push(`${pilula(o)} → ${pilula(p)}`); ord = 0; cont.sit++; }
     const din = (r, a, v) => {
       if ((a ?? null) === (v ?? null) || (a != null && v != null && Math.abs(a - v) < 0.5)) return false;
-      m.push(`${r}: ${a ? fmtReal(a) : '—'} → <b>${v != null ? fmtReal(v) : '—'}</b>`);
+      m.push(`${r}: ${fmtReal(a)} → <b>${fmtReal(v)}</b>`);
       return true;
     };
-    if (din('Projetado', o.proj, p.proj) + din('Licitado', o.lic, p.lic) > 0) { cont.valor++; ord = Math.min(ord, 2); }
+    // A versão 2.2 gravava zero também quando o projetado estava vazio.
+    const projAntes = !o.natureza && o.proj === 0 && p.proj == null ? null : o.proj;
+    if (din('Projetado', projAntes, p.proj) + din('Licitado', o.lic, p.lic) > 0) { cont.valor++; ord = Math.min(ord, 2); }
     if (o.situacao === p.situacao && (o.avanco ?? null) !== (p.avanco ?? null)) m.push(`Execução física: ${o.avanco != null ? o.avanco + '%' : '—'} → <b>${p.avanco != null ? p.avanco + '%' : '—'}</b>`);
     const ent = p.dtEnt ? p.dtEnt.getTime() : null;
     if (o.ent !== ent) m.push(ent ? `Entrega: <b>${fmtData(p.dtEnt)}</b>` : 'Data de entrega removida');
@@ -2375,9 +2435,9 @@ function abrirDetalhe(id, origemFoco) {
   const ni = v => !v || /^(Não informad[oa]|Sem ano)$/.test(v) ? '<span style="color:var(--texto-3);font-weight:400">não informado</span>' : esc(v);
 
   // valores
-  const eco = p.lic != null ? economia(p) : null;
+  const eco = p.proj != null && p.lic != null ? economia(p) : null;
   const valores = `<div class="gav-val">
-    <div><small>Valor projetado</small><b>${p.proj ? fmtReal(p.proj) : '—'}</b></div>
+    <div><small>Valor projetado</small><b>${fmtReal(p.proj)}</b></div>
     <div><small>Valor licitado</small><b>${fmtReal(p.lic)}</b></div>
     <div class="${eco > 0 ? 'pos' : eco < 0 ? 'neg' : ''}"><small>${eco < 0 ? 'Acima do projetado' : 'Economia na licitação'}</small><b>${eco == null ? '—' : fmtReal(Math.abs(eco))}</b></div></div>`;
 
@@ -2425,7 +2485,7 @@ function abrirDetalhe(id, origemFoco) {
         <dt>Natureza</dt><dd>${p.semNatureza ? ni('') : esc(p.natureza)}</dd>
         <dt>Título da ação</dt><dd>${ni(p.acaoTitulo)}</dd>
         <dt>Comunidade</dt><dd>${ni(p.comunidade)}</dd>
-        <dt>Ano de início</dt><dd>${ni(p.ano)}</dd>
+        <dt>Ano de início previsto</dt><dd>${ni(p.ano)}</dd>
         ${p.meta > 0 ? `<dt>Meta 25/28</dt><dd>${fmtNum(p.meta, Number.isInteger(p.meta) ? 0 : 2)}</dd>` : ''}
       </dl></section>
       <section><h3>Pendências de cadastro</h3>${pend.length ? pend.map(c => `<span class="chip">${esc(c.r)}</span>`).join('') : '<span class="gav-ok">✓ Cadastro completo</span>'}</section>
@@ -2460,10 +2520,10 @@ $('gaveta-fundo').onclick = fecharDetalhe;
    ===================================================================== */
 let dicaTimer = null;
 function textoDica(alvo) {
-  // Dica só nos "i" de informação e em textos cortados com "…" (mostra o nome inteiro).
+  // Dica nos "i", nas barras de Metas e em textos cortados com "…".
   // Nos demais (gráficos, "Clique para filtrar", linhas que abrem o detalhe…) não há dica;
   // remove também o title nativo, para o navegador não exibir a dele no lugar.
-  if (!alvo.closest || alvo.closest('.info')) return textoDicaBase(alvo);
+  if (!alvo.closest || alvo.closest('.info, .kr .prog')) return textoDicaBase(alvo);
   // nós/pontos dos gráficos de linha (círculo ou marcador com <title> próprio) mostram o valor
   // (só marcadores pequenos: os anéis da rosquinha e as barras empilhadas ficam sem dica)
   const ponto = alvo instanceof SVGElement && /^(circle|rect)$/.test(alvo.tagName) && !alvo.closest('[data-pid]') &&
@@ -2534,8 +2594,16 @@ const memoria = {
   gravar: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* sem persistência: ok */ } }
 };
 
-function carregar(buf, nome, versao) {
-  TODOS = lerPlanilha(buf);
+function carregar(buf, nome, versao, modificado) {
+  aplicarLeitura(lerPlanilha(XLSX.read(buf, { type: 'array' })), nome, versao, modificado);
+}
+function aplicarLeitura(projetos, nome, versao, modificado) {
+  TODOS = projetos;
+  const dataArquivo = new Date(modificado);
+  const quando = modificado && isFinite(dataArquivo.getTime())
+    ? 'arquivo modificado em ' + dataArquivo.toLocaleDateString('pt-BR')
+    : 'leitura em ' + new Date().toLocaleDateString('pt-BR');
+  baseExibida = `Base · ${nome} · ${quando}`;
   ultimaVersao = versao;
   registrarLeitura();
   fecharDetalhe();
@@ -2574,9 +2642,12 @@ async function lerLink(forcar) {
   const buf = await r.arrayBuffer();
   const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
   if (b[0] !== 0x50 || b[1] !== 0x4b) throw new Error('O link não devolveu um arquivo .xlsx. Em "Publicar na Web", escolha "Documento inteiro" e "Microsoft Excel (.xlsx)".');
-  const firma = JSON.stringify(lerPlanilha(buf));
-  if (forcar || firma !== ultimaVersao) carregar(buf, NOME_WEB, firma);
-  else statusOk(NOME_WEB);
+  const wb = XLSX.read(buf, { type: 'array' });
+  const nome = 'Google Planilhas · ' + (texto(wb.Props?.Title) || 'aba ' + CONFIG.aba);
+  const projetos = lerPlanilha(wb);
+  const firma = JSON.stringify([nome, projetos]);
+  if (forcar || firma !== ultimaVersao) aplicarLeitura(projetos, nome, firma);
+  else statusOk(nome);
 }
 function validarLink(url) {
   if (!/^https:\/\//i.test(url)) return 'Cole um link que comece com https://';
@@ -2596,11 +2667,12 @@ async function verificar(forcar = false) {
     else if (origem === 'http') {
       const r = await fetch(encodeURI(CONFIG.arquivoPadrao), { cache: 'no-store' });
       if (!r.ok) throw new Error('Arquivo não encontrado no servidor: ' + CONFIG.arquivoPadrao);
-      const v = r.headers.get('last-modified') || r.headers.get('etag');
-      if (forcar || v !== ultimaVersao) carregar(await r.arrayBuffer(), CONFIG.arquivoPadrao, v);
+      const modificado = r.headers.get('last-modified');
+      const v = modificado || r.headers.get('etag');
+      if (forcar || v !== ultimaVersao || !baseExibida) carregar(await r.arrayBuffer(), CONFIG.arquivoPadrao, v, modificado);
     } else if (handle) {
       const f = await handle.getFile();
-      if (forcar || f.lastModified !== ultimaVersao) carregar(await f.arrayBuffer(), f.name, f.lastModified);
+      if (forcar || f.lastModified !== ultimaVersao) carregar(await f.arrayBuffer(), f.name, f.lastModified, f.lastModified);
     }
   } catch (e) { erro(e); }
 }
@@ -2628,7 +2700,7 @@ async function usarHandle(h) {
 async function lerArquivoSolto(f) {
   handle = null; origem = 'arquivo'; clearInterval(monitor);
   memoria.gravar('painel-okr-link', '');
-  try { carregar(await f.arrayBuffer(), f.name, f.lastModified); }
+  try { carregar(await f.arrayBuffer(), f.name, f.lastModified, f.lastModified); }
   catch (e) { erro(e, 'conexao'); }
 }
 
@@ -2673,6 +2745,7 @@ document.addEventListener('drop', async e => {
 window.painel = { carregar: (buf, nome) => carregar(buf, nome || 'planilha.xlsx', Date.now()) };
 
 (async function iniciar() {
+  $('arquivo-padrao').textContent = CONFIG.arquivoPadrao;
   if (typeof XLSX === 'undefined') {
     $('erro-conexao').textContent = 'Não foi possível carregar a biblioteca de leitura (SheetJS). Verifique a conexão com a internet.';
     return mostrarConexao();
