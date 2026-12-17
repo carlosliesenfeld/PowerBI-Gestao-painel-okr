@@ -122,6 +122,10 @@
   .conteudo { grid-column: 2; grid-row: 2; padding: 1rem .875rem 1.25rem; display: flex; flex-direction: column; gap: .875rem; min-width: 0; }
   .recorte { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; color: var(--texto-2); font-size: max(12px, .875rem); overflow-wrap: anywhere; }
   .fora-escopo > :not(.recorte) { display: none; }
+  .aviso-metas { background: #fff7e0; border: 1px solid #f2d27a; border-left: .25rem solid var(--ambar); border-radius: .5rem;
+    padding: .5rem .75rem; color: #5c4400; font-size: max(12px, .875rem); }
+  .aviso-metas p { margin: 0; }
+  .aviso-metas p + p { margin-top: .25rem; }
 
   /* ---------- KPIs ---------- */
   .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; }
@@ -661,7 +665,7 @@
     <div class="fonte" id="fonte">Nenhuma planilha conectada.</div>
     <button class="imprimir" id="btn-apresentar" title="Tela cheia, sem menu. Começa parado na página atual; o botão ▶ liga a troca automática de página. Esc para sair.">Modo apresentação</button>
     <button class="imprimir" id="btn-imprimir" title="Imprime a página atual, com os filtros aplicados. Na janela de impressão, escolha “Salvar como PDF”.">Imprimir / PDF</button>
-    <div class="versao">Painel · Versão 2.3.1</div>
+    <div class="versao">Painel · Versão 2.4</div>
   </nav>
 
   <main class="conteudo" id="pagina-resumo">
@@ -781,6 +785,7 @@
 
   <main class="conteudo" id="pagina-metas" hidden>
     <div class="recorte geral" role="status"></div>
+    <div class="aviso-metas" id="met-aviso" role="status" hidden></div>
     <section class="kpis" id="met-kpis"></section>
     <section class="objetivos" id="met-objetivos"></section>
     <section class="card">
@@ -837,7 +842,7 @@
    ===================================================================== */
 // Versão desta página. O montar-site.py troca 'dev' pela data/hora da publicação;
 // o aviso de nova versão compara este valor com o do site publicado.
-const VERSAO_PAINEL = '2026-12-16 00:18';
+const VERSAO_PAINEL = '2026-12-17 10:58';
 
 const CONFIG = {
   aba: 'Investimentos',
@@ -969,6 +974,29 @@ function percentual(v) {
 }
 
 /* =====================================================================
+   Grupos de meta física (Metas e cartões Pavimentação / Frota)
+   A unidade vem do grupo, nunca do valor da meta. Ordem de decisão por iniciativa:
+   1. coluna opcional "Grupo da meta" (lista de seleção) preenchida → vale o valor dela
+      (texto que não corresponde a nenhum grupo vira pendência, sem cair no título);
+   2. célula vazia ou planilha sem a coluna → lista explícita de títulos de ação conhecidos.
+   Para um novo título ou grupo, acrescente-o aqui (sem palavras-chave genéricas).
+   ===================================================================== */
+const GRUPOS_META = [
+  { id: 'pav', r: 'Pavimentação', u: 'm²', campo: 'metragem', inteiro: false, titulos: [
+    'Pavimentação Calçamento', 'Pavimentação Multimodal',                       // base de 15/12/2026
+    'Pavimentação Calçamento - Rural', 'Pavimentação Calçamento - Urbana',      // bases de 09/11 e 26/11/2026
+    'Pavimentação Asfalto - Rural', 'Pavimentação Asfalto - Urbana',
+    'Pavimentação Concreto - Rural', 'Recapeamento Asfalto - Urbana'] },
+  { id: 'frota', r: 'Frota', u: 'unid.', campo: 'meta', inteiro: true, titulos: ['Modernização Frota'] }
+];
+const GRUPO = Object.fromEntries(GRUPOS_META.map(g => [g.id, g]));
+const GRUPO_POR_TITULO = new Map(GRUPOS_META.flatMap(g => g.titulos.map(t => [chave(t), g.id])));
+// Valor da coluna "Grupo da meta": só a correspondência exata é aceita. Ignora acentos, maiúsculas e
+// espaços, mas preserva pontuação e demais sinais ("Frota?" ou "Frota." não valem).
+const chaveGrupo = s => normaliza(s).replace(/\s+/g, '');
+const grupoPorNome = txt => { const k = chaveGrupo(txt); return k ? (GRUPOS_META.find(g => k === chaveGrupo(g.r))?.id ?? null) : null; };
+
+/* =====================================================================
    Leitura da planilha
    ===================================================================== */
 const COLUNAS = {
@@ -994,6 +1022,7 @@ const COLUNAS = {
   dif:      k => k === '#',
   tmLic:    k => k === 'tempomediolicitacao',
   meta:     k => k.startsWith('meta'),
+  grupoMeta: k => k.startsWith('grupodameta') || k === 'grupometa',  // coluna opcional "Grupo da meta" (lista de seleção)
   tmEnt:    k => k === 'tempomedioentrega',
   natureza: k => k === 'tipo' || k.startsWith('natureza') || k.startsWith('classifica')   // coluna E "Tipo" (26/11/2026)
 };
@@ -1061,7 +1090,26 @@ function lerPlanilha(wb) {
     // Demais situações ficam sem percentual (null → "—").
     p.avanco = p.situacao === 'Concluído' ? 100
       : p.situacao === 'Em execução' && p.fisico != null ? Math.round(p.fisico * 100) : null;
+    // Grupo da meta: a coluna, quando preenchida, prevalece; senão, a lista de títulos conhecidos.
+    p.grupoTxt = texto(pega(l, 'grupoMeta'));
+    p.grupo = p.grupoTxt ? grupoPorNome(p.grupoTxt) : (GRUPO_POR_TITULO.get(chave(tAcao)) ?? null);
+    p.grupoOrigem = p.grupo ? (p.grupoTxt ? 'coluna' : 'titulo') : null;
     projetos.push(p);
+  }
+  // O grupo vale para a ação inteira (eixo + objetivo + título), apurado na base completa:
+  // linhas sem grupo próprio herdam o grupo único da ação, então a unidade não muda com o filtro.
+  // Grupos diferentes na mesma ação = conflito: a ação fica sem grupo (conta iniciativas) e vira pendência.
+  const acaoDe = p => p.eixo + '|' + p.objetivo + '|' + p.acaoTitulo;
+  const gruposDaAcao = new Map();
+  for (const p of projetos) if (p.grupo) gruposDaAcao.set(acaoDe(p), (gruposDaAcao.get(acaoDe(p)) || new Set()).add(p.grupo));
+  for (const p of projetos) {
+    const gs = gruposDaAcao.get(acaoDe(p));
+    p.grupoMisto = (gs?.size || 0) > 1;
+    p.grupoAcao = gs?.size === 1 ? [...gs][0] : null;
+    p.grupoInvalido = !!p.grupoTxt && !p.grupo;
+    // Meta usada nos cálculos físicos: só com grupo, sem valor inválido na coluna e, na Frota, número inteiro.
+    p.metaFracionaria = !!p.grupoAcao && GRUPO[p.grupoAcao].inteiro && p.meta > 0 && !Number.isInteger(p.meta);
+    p.metaUsada = p.grupoAcao && p.meta > 0 && !p.grupoInvalido && !p.metaFracionaria ? p.meta : null;
   }
   return projetos;
 }
@@ -1981,6 +2029,16 @@ const CHECAGENS = [
   { k: 'entrega', r: 'Concluído sem data de entrega', t: p => p.situacao === 'Concluído' && !p.dtEnt },
   { k: 'execlic', r: 'Em execução sem data de licitação', t: p => p.situacao === 'Em execução' && !p.dtLic },
   { k: 'licdata', r: 'Valor licitado sem data de licitação', t: p => p.lic != null && !p.dtLic },
+  // metas: true → também resumidas no aviso da página Metas (que considera a base inteira)
+  // efeito = consequência mostrada no aviso de Metas
+  { k: 'grupoinv', r: 'Grupo da meta não reconhecido', metas: true, t: p => p.grupoInvalido,
+    efeito: 'a meta dessas iniciativas fica fora dos cálculos físicos' },
+  { k: 'metagrupo', r: 'Meta sem grupo reconhecido', metas: true, t: p => p.meta > 0 && !p.grupoAcao && !p.grupoMisto && !p.grupoInvalido,
+    efeito: 'essas metas não entram nos cartões e as ações contam por iniciativas' },
+  { k: 'metaunid', r: 'Meta incompatível com a unidade', metas: true, t: p => p.metaFracionaria,
+    efeito: 'essas metas ficam fora dos cálculos físicos' },
+  { k: 'grupomisto', r: 'Grupos diferentes na mesma ação', metas: true, t: p => p.grupoMisto,
+    efeito: 'essas ações foram excluídas dos cartões de metas e contam por iniciativas até a correção do cadastro' },
   { k: 'dif', r: 'Economia (#) diverge do recálculo', t: p => p.proj != null && p.lic != null && p.dif != null && Math.round(Math.abs(p.dif - (p.proj - p.lic)) * 100) >= 1 },
   { k: 'ordem',   r: 'Datas fora de ordem', t: p => { const ds = [p.dtAut, p.dtEdital, p.dtLic, p.dtEnt].filter(Boolean); return ds.some((x, i) => i && x < ds[i - 1]); } }
 ];
@@ -2090,8 +2148,8 @@ function renderPrazos(d) {
 /* =====================================================================
    Página: Metas Estratégicas (OKRs)
    Eixo (col. D) → Objetivo estratégico (col. H) → Título da ação (col. I, faz o papel de resultado-chave).
-   Progresso físico pela coluna "Meta 25/28": m² (pavimentação), unidades (frota)
-   ou, sem meta, contagem de iniciativas.
+   Progresso físico pela coluna "Meta 25/28", na unidade do grupo da ação (GRUPOS_META:
+   m² em Pavimentação, unid. em Frota); ações sem grupo contam iniciativas.
    ===================================================================== */
 const eixosFechados = new Set(), krsAbertos = new Set();   // estado de abre/fecha, mantido entre os filtros
 const CORES_EIXO = ['#1846b8', '#1f9d3a', '#8b4fd8', '#12a594', '#f0a91a', '#e04848', '#64748b'];
@@ -2103,19 +2161,18 @@ const fmtQtd = (v, u) => u === 'm²' ? fmtNum(v, 0) + ' m²' : u === 'unid.' ? f
 // fração executada: coluna % da planilha; sem valor, Concluído = 100% e demais = 0%
 const fracFisica = p => p.situacao === 'Concluído' ? 1 : p.situacao === 'Em execução' ? (p.fisico ?? 0) : 0;
 
-function unidadeKR(ps) {
-  const m = ps.map(p => p.meta).filter(v => v > 0);
-  if (!m.length) return 'projetos';
-  return m.every(v => v === 1) ? 'unid.' : 'm²';
-}
+// Grupo do resultado-chave = grupo da ação, apurado na base inteira na leitura (p.grupoAcao).
+// Sem grupo, ou com grupos diferentes na mesma ação, o avanço conta iniciativas. Não depende do filtro.
+const grupoKR = ps => ps[0]?.grupoAcao ? GRUPO[ps[0].grupoAcao] : null;
 function calcularKR(nome, ps) {
-  const u = unidadeKR(ps);
-  const val = p => u === 'projetos' ? 1 : (p.meta > 0 ? p.meta : 0);
+  const g = grupoKR(ps), u = g ? g.u : 'projetos';
+  const val = p => !g ? 1 : (p.metaUsada || 0);   // metas inválidas ficam fora (ver CHECAGENS)
   const resto = s => soma(ps.filter(p => p.situacao === s), p => val(p) * (1 - fracFisica(p)));  // parte ainda não executada
   const total = soma(ps, val);
   return {
-    nome, u, ps, total, real: soma(ps, p => val(p) * fracFisica(p)), exec: resto('Em execução'), lic: resto('Em licitação'),
-    semMeta: u === 'projetos' ? 0 : ps.filter(p => !(p.meta > 0)).length,
+    nome, g, u, ps, total, real: soma(ps, p => val(p) * fracFisica(p)), exec: resto('Em execução'), lic: resto('Em licitação'),
+    semMeta: g ? ps.filter(p => !(val(p) > 0)).length : 0,
+    semMetragem: !!g && !(total > 0),   // grupo com unidade, mas nenhuma meta no filtro: fica fora das médias
     proj: soma(ps, p => p.proj)
   };
 }
@@ -2153,19 +2210,21 @@ function renderMetas(d) {
   }).sort((a, b) => ni(a.eixo) - ni(b.eixo) || numEixo(a.eixo) - numEixo(b.eixo) || b.proj - a.proj);
 
   const todosObj = eixos.flatMap(e => e.objetivos);
-  // O título identifica o grupo mesmo quando o filtro só contém iniciativas sem meta.
-  const pav = d.filter(p => /\bpavimentacao\b/.test(normaliza(p.acaoTitulo)));
-  const frota = d.filter(p => /\bfrota\b/.test(normaliza(p.acaoTitulo)));
-  const obrasM2 = pav.filter(p => p.meta > 0), veiculos = frota.filter(p => p.meta > 0);
-  const cobertura = (grupo, comMeta, campo) => grupo.length
-    ? `${comMeta.length} de ${grupo.length} ${grupo.length === 1 ? 'iniciativa' : 'iniciativas'} com ${campo}` : 'Sem iniciativas no filtro';
-  const areaPorSituacao = situacao => soma(obrasM2.filter(p => p.situacao === situacao), p => p.meta);
+  // Grupos definidos em GRUPOS_META (coluna "Grupo da meta" ou lista de títulos conhecidos).
+  // Ações com grupos conflitantes (grupoAcao nulo) e metas inválidas (metaUsada nula) ficam fora dos cartões.
+  const pav = d.filter(p => p.grupoAcao === 'pav');
+  const frota = d.filter(p => p.grupoAcao === 'frota');
+  const obrasM2 = pav.filter(p => p.metaUsada > 0), veiculos = frota.filter(p => p.metaUsada > 0);
+  const naBase = id => TODOS.some(p => p.grupo === id);   // mesmo critério do aviso de grupo ausente
+  const cobertura = (grupo, comMeta, campo, id) => !naBase(id) ? 'Grupo não encontrado na base'
+    : grupo.length ? `${comMeta.length} de ${grupo.length} ${grupo.length === 1 ? 'iniciativa' : 'iniciativas'} com ${campo}` : 'Sem iniciativas no filtro';
+  const areaPorSituacao = situacao => soma(obrasM2.filter(p => p.situacao === situacao), p => p.metaUsada);
   const m2Concl = areaPorSituacao('Concluído'), m2Exec = areaPorSituacao('Em execução');
   const concl = d.filter(p => p.situacao === 'Concluído');
   const totProj = soma(d, p => p.proj), projConcl = soma(concl, p => p.proj);
-  const m2Meta = soma(obrasM2, p => p.meta);
-  const unMeta = soma(veiculos, p => p.meta);
-  const unReal = soma(veiculos.filter(p => p.situacao === 'Concluído'), p => p.meta);
+  const m2Meta = soma(obrasM2, p => p.metaUsada);
+  const unMeta = soma(veiculos, p => p.metaUsada);
+  const unReal = soma(veiculos.filter(p => p.situacao === 'Concluído'), p => p.metaUsada);
   const scoreMedio = media(todosObj.filter(o => isFinite(o.score)).map(o => o.score));
   const nEixos = eixos.filter(e => !ni(e.eixo)).length;
   const nObj = todosObj.filter(o => !ni(o.nome)).length;
@@ -2179,24 +2238,28 @@ function renderMetas(d) {
         <span>Obras concluídas</span><b>${fmtNum(m2Concl, 0)} m²</b>
         <span>Em execução</span><b>${fmtNum(m2Exec, 0)} m²</b>
         <span>Meta concluída</span></div><div class="val">${fmtPct(m2Concl / m2Meta, 2)}</div>
-      <div class="sub"><span class="cobertura">${cobertura(pav, obrasM2, 'metragem')}</span></div>
-    </div>` : kpiHtml('kn2', 'cone', 'Pavimentação', '—', cobertura(pav, obrasM2, 'metragem'))) +
-    kpiHtml('kn2', 'caminhao', 'Frota entregue', unMeta ? `${fmtNum(unReal, 0)} de ${fmtNum(unMeta, 0)}` : '—',
-      (unMeta ? 'veículos e equipamentos<br>' : '') + cobertura(frota, veiculos, 'meta')) +
+      <div class="sub"><span class="cobertura">${cobertura(pav, obrasM2, 'metragem', 'pav')}</span></div>
+    </div>` : kpiHtml('kn2', 'cone', 'Pavimentação', '—', cobertura(pav, obrasM2, 'metragem', 'pav'))) +
+    kpiHtml('kn2', 'caminhao', 'Frota entregue', unMeta ? `${fmtNum(unReal, Number.isInteger(unReal) ? 0 : 1)} de ${fmtNum(unMeta, Number.isInteger(unMeta) ? 0 : 1)}` : '—',
+      (unMeta ? 'veículos e equipamentos<br>' : '') + cobertura(frota, veiculos, 'meta', 'frota')) +
     kpiHtml('ks-concl', 'check', 'Iniciativas concluídas', `${concl.length} de ${d.length}`, fmtPct(d.length ? concl.length / d.length : NaN, 0) + ' do total') +
     kpiHtml('ks-concl', 'moedas', 'Investimento concluído', fmtMi(projConcl), fmtPct(totProj ? projConcl / totProj : NaN) + ' do projetado');
 
   const krHtml = (k, pai) => {
     const id = pai + '|' + k.nome, ab = krsAbertos.has(id), nome = nomeCompleto(k.ps);
     const f = v => k.total ? v / k.total * 100 : 0;
-    const nota = k.semMeta ? ` · ${k.semMeta} sem meta` : '';
+    const nota = k.semMeta && !k.semMetragem ? ` · ${k.semMeta} sem ${k.g.campo}` : '';
+    const barra = k.semMetragem
+      ? `<div class="prog" title="Nenhuma iniciativa desta ação tem ${k.g.campo} no filtro; a ação fica fora da média do objetivo."></div>
+        <div class="num"><span>Sem ${k.g.campo} informada · 0 de ${k.ps.length} ${k.ps.length === 1 ? 'iniciativa' : 'iniciativas'} com ${k.g.campo} (${k.u})</span></div>`
+      : `<div class="prog" title="Avanço estimado ${fmtQtd(k.real, k.u)} · Saldo em execução ${fmtQtd(k.exec, k.u)} · Em licitação ${fmtQtd(k.lic, k.u)} · Meta ${fmtQtd(k.total, k.u)}">
+          <span style="width:${f(k.real)}%;background:#1f9d3a"></span><span style="width:${f(k.exec)}%;background:#1e63d6"></span><span style="width:${f(k.lic)}%;background:#f0b323"></span>
+        </div>
+        <div class="num"><span>Avanço estimado <b>${fmtPct(k.total ? k.real / k.total : NaN, 0)}</b> · ${fmtQtd(k.real, k.u)} de ${fmtQtd(k.total, k.u)}</span><span>${[k.exec ? fmtPct(k.exec / k.total, 0) + ' saldo em execução' : '', k.lic ? fmtPct(k.lic / k.total, 0) + ' em licitação' : ''].filter(Boolean).join(' · ')}</span></div>`;
     return `<div class="kr">
       <div class="nome" title="${esc(k.nome)}">${ni(k.nome) ? '<span style="color:var(--texto-3)">Título da ação não informado</span>' : esc(k.nome)}<button class="ver-inis" data-kr="${esc(id)}" aria-expanded="${ab}" title="Clique para listar as iniciativas"><span class="chev">▸</span> ${k.ps.length} iniciativa(s) · ${fmtMi(k.proj)}${nota}</button></div>
       <div>
-        <div class="prog" title="Avanço estimado ${fmtQtd(k.real, k.u)} · Saldo em execução ${fmtQtd(k.exec, k.u)} · Em licitação ${fmtQtd(k.lic, k.u)} · Meta ${fmtQtd(k.total, k.u)}">
-          <span style="width:${f(k.real)}%;background:#1f9d3a"></span><span style="width:${f(k.exec)}%;background:#1e63d6"></span><span style="width:${f(k.lic)}%;background:#f0b323"></span>
-        </div>
-        <div class="num"><span>Avanço estimado <b>${fmtPct(k.total ? k.real / k.total : NaN, 0)}</b> · ${fmtQtd(k.real, k.u)} de ${fmtQtd(k.total, k.u)}</span><span>${[k.exec ? fmtPct(k.exec / k.total, 0) + ' saldo em execução' : '', k.lic ? fmtPct(k.lic / k.total, 0) + ' em licitação' : ''].filter(Boolean).join(' · ')}</span></div>
+        ${barra}
       </div>
       <ul class="inis" ${ab ? '' : 'hidden'}>${k.ps.slice().sort((a, b) => a.ordem - b.ordem || b.proj - a.proj).map(p => `<li ${abre(p)}><i style="background:${p.cor}"></i>${(r => `<span><b title="${esc(r.t)}">${esc(r.t)}</b>${r.d ? `<small title="${esc(r.d)}">${esc(r.d)}</small>` : ''}</span>`)(nome(p))}<em>${esc(p.situacao)}${p.avanco != null && p.avanco < 100 ? ' · ' + p.avanco + '%' : ''}${p.proj ? ' · ' + fmtMi(p.proj) : ''}</em></li>`).join('')}</ul></div>`;
   };
@@ -2233,8 +2296,26 @@ function renderMetas(d) {
   const sem = x => chave(x).replace(/s/g, '');
   const parecidos = lista => [...new Set(lista)].filter(x => !ni(x)).filter((x, _, a) => a.some(y => y !== x && (sem(y) === sem(x) || chave(y).slice(0, 10) === chave(x).slice(0, 10))));
   const pe = parecidos(TODOS.map(p => p.eixo)), po = parecidos(TODOS.map(p => p.objetivo));
-  $('met-nota').innerHTML = 'O avanço estimado soma as iniciativas concluídas e a parcela em execução indicada na coluna % da planilha. Nas barras, os m² são equivalentes calculados. O cartão de Pavimentação mostra a área integral das obras por situação. Quando o grupo não tem meta informada, a barra usa o número de iniciativas. O progresso de cada objetivo é a média das ações e o de cada eixo é a média dos objetivos. A parcela em andamento reúne o saldo em execução e as metas em licitação.<br><span style="color:#1f9d3a">■</span> Avanço estimado · <span style="color:#1e63d6">■</span> Saldo em execução · <span style="color:#d89a0c">■</span> Em licitação.' +
+  $('met-nota').innerHTML = 'O avanço estimado soma as iniciativas concluídas e a parcela em execução indicada na coluna % da planilha. Nas barras, os m² são equivalentes calculados. O cartão de Pavimentação mostra a área integral das obras por situação. A unidade vem do grupo da meta (Pavimentação em m², Frota em unidades), definido pela coluna “Grupo da meta” ou, sem ela, pelo título da ação, e vale para todas as iniciativas da ação. Metas com grupo inválido, ou fracionárias na Frota, ficam fora dos cálculos e aparecem no aviso. Uma ação de grupo sem meta no filtro aparece como “Sem metragem informada” (na Frota, “Sem meta informada”) e fica fora da média. Ações sem grupo usam o número de iniciativas. O progresso de cada objetivo é a média das ações e o de cada eixo é a média dos objetivos. A parcela em andamento reúne o saldo em execução e as metas em licitação.<br><span style="color:#1f9d3a">■</span> Avanço estimado · <span style="color:#1e63d6">■</span> Saldo em execução · <span style="color:#d89a0c">■</span> Em licitação.' +
     (pe.length || po.length ? ` <br>Atenção: nomes parecidos na planilha aparecem separados — ${[...pe, ...po].map(x => '“' + esc(x) + '”').join(', ')}.` : '');
+  renderAvisoMetas();
+}
+
+// Alertas sobre a base inteira (não dependem do filtro): grupos ausentes e metas sem unidade definida.
+function renderAvisoMetas() {
+  const titulos = ps => { const ts = [...new Set(ps.map(p => p.grupoTxt ? `${p.acaoTitulo} (grupo “${p.grupoTxt}”)` : p.acaoTitulo))];
+    return ts.slice(0, 3).map(t => '“' + esc(t) + '”').join(', ') + (ts.length > 3 ? ` e mais ${ts.length - 3}` : ''); };
+  const qtd = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const msgs = GRUPOS_META.filter(g => !TODOS.some(p => p.grupo === g.id))
+    .map(g => `Nenhuma iniciativa do grupo ${g.r} foi encontrada na base: o cartão ${g.r} fica sem valores. Confira o título da ação ou a coluna “Grupo da meta”.`);
+  for (const c of CHECAGENS.filter(c => c.metas)) {
+    const ps = TODOS.filter(c.t);
+    if (ps.length) msgs.push(`${c.r}: ${qtd(ps.length, 'iniciativa', 'iniciativas')} (${titulos(ps)}); ${c.efeito}.`);
+  }
+  $('met-aviso').hidden = !msgs.length;
+  $('met-aviso').innerHTML = msgs.length
+    ? '<p><b>Atenção — base completa.</b> Os itens abaixo valem para a planilha inteira, independentemente dos filtros, e mudam os indicadores desta página até a correção do cadastro.</p>' + msgs.map(m => `<p>${m}</p>`).join('')
+    : '';
 }
 
 /* =====================================================================
@@ -2486,7 +2567,10 @@ function abrirDetalhe(id, origemFoco) {
         <dt>Título da ação</dt><dd>${ni(p.acaoTitulo)}</dd>
         <dt>Comunidade</dt><dd>${ni(p.comunidade)}</dd>
         <dt>Ano de início previsto</dt><dd>${ni(p.ano)}</dd>
-        ${p.meta > 0 ? `<dt>Meta 25/28</dt><dd>${fmtNum(p.meta, Number.isInteger(p.meta) ? 0 : 2)}</dd>` : ''}
+        ${p.grupo || p.grupoAcao || p.grupoTxt || p.grupoMisto ? `<dt>Grupo da meta</dt><dd>${p.grupoInvalido ? `<span style="color:var(--texto-3)">“${esc(p.grupoTxt)}” não reconhecido</span>`
+          : p.grupoMisto ? '<span style="color:var(--texto-3)">grupos diferentes na mesma ação</span>'
+          : esc(GRUPO[p.grupoAcao].r) + ` <small style="color:var(--texto-3)">(${p.grupoOrigem === 'coluna' ? 'coluna Grupo da meta' : p.grupoOrigem === 'titulo' ? 'pelo título da ação' : 'grupo da ação'})</small>`}</dd>` : ''}
+        ${p.meta > 0 ? `<dt>Meta 25/28</dt><dd>${fmtNum(p.meta, Number.isInteger(p.meta) ? 0 : 2)}${p.grupoAcao ? ' ' + GRUPO[p.grupoAcao].u : ''}${p.metaUsada == null ? ' <small style="color:var(--texto-3)">(fora dos cálculos físicos)</small>' : ''}</dd>` : ''}
       </dl></section>
       <section><h3>Pendências de cadastro</h3>${pend.length ? pend.map(c => `<span class="chip">${esc(c.r)}</span>`).join('') : '<span class="gav-ok">✓ Cadastro completo</span>'}</section>
     </div>`;
