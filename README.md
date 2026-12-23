@@ -1,6 +1,6 @@
-# Painel OKR – Gestão 2025–2028
+# Governança 360°
 
-O painel da gestão municipal de Santo Cristo acompanha iniciativas, investimentos, obras, prazos e metas. A versão 2.4 lê a planilha em modo somente leitura.
+O painel da gestão municipal de Santo Cristo acompanha iniciativas, investimentos, obras, prazos e metas. A versão 2.4.1 lê a planilha em modo somente leitura.
 
 Site: https://carlosliesenfeld.github.io/PowerBI-Gestao-painel-okr/
 
